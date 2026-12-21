@@ -4,6 +4,7 @@ import placesFile from "../data/places.demo.json";
 import presetsFile from "../data/vehicle_presets.json";
 import rankingFile from "../data/ranking_config.json";
 import rulesFile from "../data/rules.json";
+import { nextFreeTime } from "./fee/index.ts";
 import { filterByFeeStatus, type FeeFilter } from "./filter/index.ts";
 import {
   loadJson,
@@ -322,6 +323,18 @@ export function App() {
     if (status === "paid") return text("filterPaid");
     if (status === "forbidden") return text("feeForbidden");
     return text("unknown");
+  }
+
+  function freeFromText(result: RankedResult): string | null {
+    if (result.fee.status !== "free" && result.fee.status !== "paid") {
+      return null;
+    }
+    const next = nextFreeTime(result.place, arrival, rules, vehicle);
+    if (next.status === "now") return text("freeNow");
+    if (next.status === "at" && next.time) {
+      return `${text("freeFrom")} ${next.time}`;
+    }
+    return text("freeFromUnknown");
   }
 
   const nearbyGarages = useMemo(() => {
@@ -796,6 +809,9 @@ export function App() {
                 <span className="status-pill">
                   {text("fee")}: {feeLabel(selected)}
                 </span>
+                {freeFromText(selected) ? (
+                  <span className="status-pill">{freeFromText(selected)}</span>
+                ) : null}
               </div>
               <h3>{text("feeBreakdown")}</h3>
               {voucher ? (
@@ -975,6 +991,9 @@ export function App() {
                         ? ` · ${text("demoPrice")}`
                         : ""}
                     </span>
+                    {freeFromText(result) ? (
+                      <span className="status-pill">{freeFromText(result)}</span>
+                    ) : null}
                   </div>
                   <p>{result.match.reasons[0]}</p>
                   <p>

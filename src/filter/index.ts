@@ -9,6 +9,11 @@ export function filterByFeeStatus(
   if (filter === "all") {
     return results;
   }
+  if (filter === "free") {
+    return results.filter(
+      (result) => result.fee.status === "free" || result.fee.status === "paid",
+    );
+  }
   return results.filter((result) => result.fee.status === filter);
 }
 

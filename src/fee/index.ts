@@ -69,6 +69,11 @@ function parseHm(value: string): number {
   return hour * 60 + minute;
 }
 
+export type NextFree = {
+  status: "now" | "at" | "unknown";
+  time: string | null;
+};
+
 function isPaidMinute(zone: ZoneRule, clock: ViennaClock): boolean {
   if (!zone.paid_windows) {
     return false;
@@ -326,6 +331,45 @@ export function calculateFee(input: FeeInput): FeeResult {
   }
 
   return calculateStreetFee(input, zone);
+}
+
+export function nextFreeTime(
+  place: Place,
+  arrival: string | Date,
+  rules: RulesData,
+  vehicle: FeeVehicle,
+): NextFree {
+  const fee = calculatePlaceFee(place, arrival, 60, rules, vehicle);
+  if (fee.status === "unknown" || fee.status === "forbidden") {
+    return { status: "unknown", time: null };
+  }
+
+  const zone = rules.zones[place.tariff_type];
+  if (
+    !zone?.paid_windows ||
+    !zone.source_url ||
+    !zone.last_verified ||
+    place.tariff_type.startsWith("demo_")
+  ) {
+    return { status: "unknown", time: null };
+  }
+
+  const start = parseArrival(arrival);
+  const clock = viennaClock(start, rules.timezone);
+  if (!isPaidMinute(zone, clock)) {
+    return { status: "now", time: null };
+  }
+
+  const currentWindow = zone.paid_windows.find((window) => {
+    if (!window.days.includes(clock.weekday)) return false;
+    const windowStart = parseHm(window.start);
+    const windowEnd = parseHm(window.end);
+    return clock.minutes >= windowStart && clock.minutes < windowEnd;
+  });
+  if (!currentWindow) {
+    return { status: "unknown", time: null };
+  }
+  return { status: "at", time: currentWindow.end };
 }
 
 export function calculatePlaceFee(

@@ -55,9 +55,9 @@ const sample = [
 ];
 
 describe("fee status filter", () => {
-  it("keeps only free results when searching for free parking", () => {
+  it("keeps free results and paid results when searching for free parking", () => {
     const filtered = filterByFeeStatus(sample, "free");
-    expect(filtered.map((item) => item.place.id)).toEqual(["free-1"]);
+    expect(filtered.map((item) => item.place.id)).toEqual(["free-1", "paid-1"]);
   });
 
   it("keeps only paid results", () => {
