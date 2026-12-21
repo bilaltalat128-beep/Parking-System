@@ -25,33 +25,31 @@ select {
   flex-direction: column;
 }
 
-.banner,
-.footer,
-.panel,
-.sheet,
-.detail {
-  padding: 0.9rem 1rem;
-}
-
-.banner {
-  background: #7a1f1f;
-  color: #fff;
-  font-weight: 700;
-}
-
 .topbar {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
-  align-items: center;
-  padding: 0.8rem 1rem;
+  align-items: flex-start;
+  padding: 0.75rem 1rem;
   background: #1f4b3a;
   color: #fff;
 }
 
 .topbar h1 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
+}
+
+.banner {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  max-width: 42rem;
+}
+
+.lang {
+  display: flex;
+  gap: 0.4rem;
 }
 
 .layout {
@@ -62,20 +60,17 @@ select {
 
 .map-wrap {
   order: 1;
-}
-
-.panel {
-  order: 2;
+  height: 38vh;
+  min-height: 220px;
+  background: #d9d3c5;
 }
 
 .sheet {
-  order: 3;
+  order: 2;
 }
 
-.map-wrap {
-  height: 42vh;
-  min-height: 220px;
-  background: #d9d3c5;
+.panel {
+  order: 3;
 }
 
 .map-canvas,
@@ -93,13 +88,16 @@ select {
 
 .sheet,
 .panel,
-.detail {
+.detail,
+.footer {
+  padding: 0.9rem 1rem;
   background: #fff;
 }
 
 .panel h2,
 .sheet h2,
-.detail h2 {
+.detail h2,
+.garage-panel h3 {
   margin-top: 0;
 }
 
@@ -110,10 +108,21 @@ select {
   margin-bottom: 0.7rem;
 }
 
+.field input,
+.field select {
+  min-height: 44px;
+  padding: 0.45rem 0.6rem;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+button {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .presets button,
@@ -124,8 +133,8 @@ select {
   border: 1px solid #1f4b3a;
   background: #fff;
   color: #1f4b3a;
-  border-radius: 0.4rem;
-  padding: 0.45rem 0.7rem;
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.9rem;
 }
 
 .primary,
@@ -135,37 +144,101 @@ select {
   color: #fff;
 }
 
+.search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.search-actions .primary {
+  flex: 1 1 10rem;
+}
+
 .result-card {
   border: 1px solid #d5d0c6;
-  border-radius: 0.6rem;
-  padding: 0.75rem;
-  margin-bottom: 0.7rem;
+  border-radius: 0.7rem;
+  padding: 0.9rem;
+  margin-bottom: 0.8rem;
 }
 
 .result-card.selected {
   outline: 2px solid #1f4b3a;
 }
 
-.fit {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
+.card-title {
+  width: 100%;
+  text-align: left;
   font-weight: 700;
 }
 
-.fit-fits {
-  color: #0d5c2e;
+.card-type {
+  margin: 0.45rem 0;
 }
-.fit-does_not_fit {
-  color: #8a1c1c;
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.45rem 0;
 }
-.fit-unknown {
-  color: #6a4b00;
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid #333;
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  font-weight: 700;
+  background: #f7f4ee;
+}
+
+.fit-fits,
+.fee-free {
+  background: #e7f6ec;
+}
+.fit-does_not_fit,
+.fee-forbidden {
+  background: #fbeaea;
+}
+.fit-unknown,
+.fee-unknown {
+  background: #f8f0d4;
+}
+.fee-paid {
+  background: #e8f0fb;
+}
+
+.garage-panel {
+  border: 1px solid #d5d0c6;
+  border-radius: 0.7rem;
+  padding: 0.8rem;
+  margin: 0.6rem 0 1rem;
+}
+
+.garage-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.garage-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+}
+
+.garage-list li {
+  border-top: 1px solid #ece7dc;
+  padding: 0.65rem 0;
 }
 
 .map-marker {
-  width: 1.8rem;
-  height: 1.8rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   border: 2px solid #111;
   background: #fff;
@@ -183,6 +256,12 @@ select {
 }
 .map-marker.selected {
   outline: 3px solid #1f4b3a;
+}
+
+details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 
 .ticket {
@@ -215,10 +294,15 @@ select {
 }
 
 @media (min-width: 800px) {
+  .app {
+    height: 100vh;
+  }
   .layout {
     display: grid;
     grid-template-columns: 24rem 1fr;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: minmax(240px, 1fr) minmax(240px, 46%);
+    min-height: 0;
+    overflow: hidden;
   }
   .panel,
   .map-wrap,
@@ -232,17 +316,16 @@ select {
   }
   .map-wrap {
     height: auto;
-    min-height: 420px;
+    min-height: 0;
   }
   .sheet {
-    max-height: 40vh;
+    max-height: none;
     overflow: auto;
   }
 }
 
 @media (max-width: 360px) {
   .topbar,
-  .banner,
   .panel,
   .sheet,
   .detail,

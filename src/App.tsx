@@ -95,6 +95,7 @@ export function App() {
   const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
   const [catalog, setCatalog] = useState<MapLayerCatalog | null>(null);
   const [mapDataMessage, setMapDataMessage] = useState("");
+  const [garageTab, setGarageTab] = useState<"all" | "pr">("all");
 
   const text = (key: MessageKey) => t(language, key);
   const stayMinutes = stayChoice === "custom" ? customStay : stayChoice;
@@ -220,6 +221,47 @@ export function App() {
     return `EUR ${result.fee.fee_eur.toFixed(2)}`;
   }
 
+  function fitIcon(status: RankedResult["match"]["status"]): string {
+    if (status === "fits") return "✓";
+    if (status === "does_not_fit") return "✕";
+    return "?";
+  }
+
+  function fitText(status: RankedResult["match"]["status"]): string {
+    if (status === "fits") return text("fits");
+    if (status === "does_not_fit") return text("doesNotFit");
+    return text("unknown");
+  }
+
+  function statusIcon(status: RankedResult["fee"]["status"]): string {
+    if (status === "free") return "○";
+    if (status === "paid") return "€";
+    if (status === "forbidden") return "⊘";
+    return "?";
+  }
+
+  function statusText(status: RankedResult["fee"]["status"]): string {
+    if (status === "free") return text("feeFree");
+    if (status === "paid") return text("filterPaid");
+    if (status === "forbidden") return text("feeForbidden");
+    return text("unknown");
+  }
+
+  const nearbyGarages = useMemo(() => {
+    const pool = [...places, ...realPlaces].filter((place) =>
+      garageTab === "pr"
+        ? place.type === "park_and_ride"
+        : place.type === "garage" || place.type === "park_and_ride",
+    );
+    return pool
+      .map((place) => ({
+        place,
+        walk_m: distanceMetres(origin, place),
+      }))
+      .sort((a, b) => a.walk_m - b.walk_m)
+      .slice(0, 8);
+  }, [garageTab, origin, realPlaces]);
+
   const voucher =
     selected &&
     selected.place.tariff_type.includes("city") &&
@@ -229,9 +271,11 @@ export function App() {
 
   return (
     <div className="app">
-      <div className="banner">{text("demoBanner")}</div>
       <header className="topbar">
-        <h1>{text("appName")}</h1>
+        <div>
+          <h1>{text("appName")}</h1>
+          <p className="banner">{text("demoBanner")}</p>
+        </div>
         <div className="lang" role="group" aria-label={text("language")}>
           <button
             type="button"
@@ -239,7 +283,7 @@ export function App() {
             onClick={() => changeLanguage("en")}
           >
             EN
-          </button>{" "}
+          </button>
           <button
             type="button"
             className={language === "de" ? "active" : ""}
@@ -450,16 +494,18 @@ export function App() {
             </label>
           ) : null}
           {stayError ? <p>{stayError}</p> : null}
-          <button type="button" className="primary" onClick={() => runSearch()}>
-            {text("search")}
-          </button>{" "}
-          <button
-            type="button"
-            className="primary"
-            onClick={() => runSearch("free")}
-          >
-            {text("searchFree")}
-          </button>
+          <div className="search-actions">
+            <button type="button" className="primary" onClick={() => runSearch()}>
+              {text("search")}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => runSearch("free")}
+            >
+              {text("searchFree")}
+            </button>
+          </div>
           <p>{text("unknownNeverFits")}</p>
           <p>{text("holidayNote")}</p>
           <p>{text("realDataNote")}</p>
@@ -489,26 +535,20 @@ export function App() {
                 {text("back")}
               </button>
               <h2>{selected.place.name}</h2>
-              <p>
-                <span className={`fit fit-${selected.match.status}`}>
-                  <span aria-hidden="true">
-                    {selected.match.status === "fits"
-                      ? "✓"
-                      : selected.match.status === "does_not_fit"
-                        ? "✕"
-                        : "?"}
-                  </span>
-                  {selected.match.status === "fits"
-                    ? text("fits")
-                    : selected.match.status === "does_not_fit"
-                      ? text("doesNotFit")
-                      : text("unknown")}
+              <div className="status-row">
+                <span className={`status-pill fit-${selected.match.status}`}>
+                  <span aria-hidden="true">{fitIcon(selected.match.status)}</span>
+                  {text("fitLabel")}: {fitText(selected.match.status)}
                 </span>
-              </p>
+                <span className={`status-pill fee-${selected.fee.status}`}>
+                  <span aria-hidden="true">{statusIcon(selected.fee.status)}</span>
+                  {text("statusLabel")}: {statusText(selected.fee.status)}
+                </span>
+                <span className="status-pill">
+                  {text("fee")}: {feeLabel(selected)}
+                </span>
+              </div>
               <h3>{text("feeBreakdown")}</h3>
-              <p>
-                {text("fee")}: {feeLabel(selected)}
-              </p>
               {voucher ? (
                 <p>
                   {text("voucherTicket")}:{" "}
@@ -600,6 +640,57 @@ export function App() {
                   ),
                 )}
               </div>
+              <section className="garage-panel" aria-label={text("nearbyGarages")}>
+                <div className="garage-head">
+                  <h3>{text("nearbyGarages")}</h3>
+                  <div className="row stay-options" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={garageTab === "all"}
+                      className={garageTab === "all" ? "active" : ""}
+                      onClick={() => setGarageTab("all")}
+                    >
+                      {text("tabGarages")}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={garageTab === "pr"}
+                      className={garageTab === "pr" ? "active" : ""}
+                      onClick={() => setGarageTab("pr")}
+                    >
+                      {text("tabParkAndRide")}
+                    </button>
+                  </div>
+                </div>
+                {nearbyGarages.length === 0 ? (
+                  <p>{text("noNearbyGarages")}</p>
+                ) : (
+                  <ul className="garage-list">
+                    {nearbyGarages.map(({ place, walk_m }) => (
+                      <li key={place.id}>
+                        <strong>{place.name}</strong>
+                        {place.demo ? " · DEMO DATA" : ""}
+                        <div>
+                          {text(typeKey(place.type))} · {text("walking")}:{" "}
+                          {Math.max(
+                            1,
+                            Math.round(walk_m / ranking.walking_speed_m_per_min),
+                          )}{" "}
+                          {text("minutes")}
+                        </div>
+                        <div>
+                          {text("fee")}:{" "}
+                          {place.demo
+                            ? text("demoPrice")
+                            : text("feeUnknown")}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
               <p>{text("walkEstimate")}</p>
               {visibleResults.length === 0 ? <p>{text("emptyResults")}</p> : null}
               {visibleResults.map((result, index) => (
@@ -609,38 +700,34 @@ export function App() {
                 >
                   <button
                     type="button"
-                    className="ghost"
+                    className="ghost card-title"
                     onClick={() => setSelectedId(result.place.id)}
                   >
                     {index + 1}. {result.place.name}
                   </button>
-                  <p>
+                  <p className="card-type">
                     {text(typeKey(result.place.type))}
                     {result.place.demo ? " · DEMO DATA" : ""}
                   </p>
-                  <p className={`fit fit-${result.match.status}`}>
-                    <span aria-hidden="true">
-                      {result.match.status === "fits"
-                        ? "✓"
-                        : result.match.status === "does_not_fit"
-                          ? "✕"
-                          : "?"}
+                  <div className="status-row">
+                    <span className={`status-pill fit-${result.match.status}`}>
+                      <span aria-hidden="true">{fitIcon(result.match.status)}</span>
+                      {text("fitLabel")}: {fitText(result.match.status)}
                     </span>
-                    {result.match.status === "fits"
-                      ? text("fits")
-                      : result.match.status === "does_not_fit"
-                        ? text("doesNotFit")
-                        : text("unknown")}
-                  </p>
+                    <span className={`status-pill fee-${result.fee.status}`}>
+                      <span aria-hidden="true">{statusIcon(result.fee.status)}</span>
+                      {text("statusLabel")}: {statusText(result.fee.status)}
+                    </span>
+                    <span className="status-pill">
+                      {text("fee")}: {feeLabel(result)}
+                      {result.place.demo &&
+                      (result.place.tariff_type.startsWith("demo_") ||
+                        result.place.type === "park_and_ride")
+                        ? ` · ${text("demoPrice")}`
+                        : ""}
+                    </span>
+                  </div>
                   <p>{result.match.reasons[0]}</p>
-                  <p>
-                    {text("fee")}: {feeLabel(result)}
-                    {result.place.demo &&
-                    (result.place.tariff_type.startsWith("demo_") ||
-                      result.place.type === "park_and_ride")
-                      ? ` · ${text("demoPrice")}`
-                      : ""}
-                  </p>
                   <p>
                     {text("payment")}:{" "}
                     {(result.place.payment_methods ?? [])
