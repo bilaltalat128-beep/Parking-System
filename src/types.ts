@@ -16,6 +16,10 @@ export type VehicleProfile = {
   residentDistrict: number | null;
 };
 
+export type SavedVehicle = VehicleProfile & {
+  id: string;
+};
+
 export type Place = {
   id: string;
   name: string;

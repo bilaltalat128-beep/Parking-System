@@ -17,9 +17,13 @@ import { MapView } from "./MapView.tsx";
 import { markersForMap } from "./map/markers.ts";
 import { distanceMetres, rankPlaces } from "./matching/index.ts";
 import {
+  defaultVehicle,
+  loadActiveVehicleId,
+  loadGarage,
   loadLanguage,
   loadTheme,
-  loadVehicle,
+  saveActiveVehicleId,
+  saveGarage,
   saveLanguage,
   saveTheme,
   saveVehicle,
@@ -31,10 +35,12 @@ import type {
   RankedResult,
   RankingConfig,
   RulesData,
+  SavedVehicle,
   ThemeMode,
   VehicleClass,
   VehicleProfile,
 } from "./types.ts";
+import { newVehicleId, toVehicleProfile, vehicleLabel } from "./vehicles/garage.ts";
 
 const places = placesFile.places as Place[];
 const rules = rulesFile as RulesData;
@@ -79,7 +85,18 @@ function voucherColour(minutes: number, fee: number | null): string | null {
 export function App() {
   const [language, setLanguage] = useState<Language>(loadLanguage);
   const [theme, setTheme] = useState<ThemeMode>(loadTheme);
-  const [vehicle, setVehicle] = useState<VehicleProfile>(loadVehicle);
+  const [garage, setGarage] = useState<SavedVehicle[]>(loadGarage);
+  const [activeVehicleId, setActiveVehicleId] = useState<string | null>(() => {
+    const saved = loadGarage();
+    const active = loadActiveVehicleId();
+    return saved.some((item) => item.id === active) ? active : null;
+  });
+  const [vehicle, setVehicle] = useState<VehicleProfile>(() => {
+    const saved = loadGarage();
+    const active = saved.find((item) => item.id === loadActiveVehicleId());
+    return active ? toVehicleProfile(active) : defaultVehicle;
+  });
+  const [draft, setDraft] = useState<VehicleProfile>(defaultVehicle);
   const [landmarkId, setLandmarkId] = useState(landmarks[0]?.id ?? "stephansplatz");
   const [origin, setOrigin] = useState({
     lat: landmarks[0]?.lat ?? 48.2082,
@@ -137,9 +154,48 @@ export function App() {
     };
   }, []);
 
+  function persistGarage(next: SavedVehicle[]) {
+    setGarage(next);
+    saveGarage(next);
+  }
+
   function updateVehicle(next: VehicleProfile) {
-    setVehicle(next);
-    saveVehicle(next);
+    const clean = toVehicleProfile(next);
+    setVehicle(clean);
+    saveVehicle(clean);
+    if (!activeVehicleId) return;
+    persistGarage(
+      garage.map((item) =>
+        item.id === activeVehicleId ? { id: item.id, ...clean } : item,
+      ),
+    );
+  }
+
+  function saveDraftVehicle() {
+    const saved: SavedVehicle = { id: newVehicleId(), ...toVehicleProfile(draft) };
+    persistGarage([...garage, saved]);
+    setDraft(defaultVehicle);
+  }
+
+  function chooseVehicle(id: string) {
+    const chosen = garage.find((item) => item.id === id);
+    if (!chosen) return;
+    const clean = toVehicleProfile(chosen);
+    setActiveVehicleId(id);
+    saveActiveVehicleId(id);
+    setVehicle(clean);
+    saveVehicle(clean);
+    setResults([]);
+    setSelectedId(null);
+    setDetailId(null);
+  }
+
+  function switchVehicle() {
+    setActiveVehicleId(null);
+    saveActiveVehicleId(null);
+    setResults([]);
+    setSelectedId(null);
+    setDetailId(null);
   }
 
   function changeLanguage(next: Language) {
@@ -153,16 +209,21 @@ export function App() {
     saveTheme(next);
   }
 
-  function applyPreset(id: string) {
+  function applyPreset(id: string, target: "active" | "draft" = "active") {
     const preset = presets.find((item) => item.id === id);
     if (!preset) return;
-    updateVehicle({
-      ...vehicle,
+    const next = {
+      ...(target === "draft" ? draft : vehicle),
       class: preset.class as VehicleClass,
       length_m: preset.length_m,
       width_m: preset.width_m,
       height_m: preset.height_m,
-    });
+    };
+    if (target === "draft") {
+      setDraft(next);
+      return;
+    }
+    updateVehicle(next);
   }
 
   function useLandmark(id: string) {
@@ -324,11 +385,183 @@ export function App() {
       </header>
       <p className="demo-banner">{text("demoBanner")}</p>
 
+      {!activeVehicleId ? (
+        <div className="login-panel">
+          <h2>{text("loginTitle")}</h2>
+          <p>{text("loginHint")}</p>
+          <h3>{text("savedVehicles")}</h3>
+          {garage.length === 0 ? <p>{text("noSavedVehicles")}</p> : null}
+          <div className="vehicle-choice">
+            {garage.map((item) => (
+              <article key={item.id}>
+                <strong>{vehicleLabel(item)}</strong>
+                <p>
+                  {item.powertrain === "electric"
+                    ? text("electric")
+                    : item.powertrain === "hybrid"
+                      ? text("hybrid")
+                      : text("petrolDiesel")}
+                  {item.disabledPermit ? ` · ${text("disabledPermit")}` : ""}
+                  {item.residentDistrict != null
+                    ? ` · ${text("residentDistrict")} ${item.residentDistrict}`
+                    : ""}
+                </p>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => chooseVehicle(item.id)}
+                >
+                  {text("useVehicle")}
+                </button>
+              </article>
+            ))}
+          </div>
+          <h3>{text("addVehicle")}</h3>
+          <div className="row presets">
+            <button type="button" onClick={() => applyPreset("small_car", "draft")}>
+              {text("presetSmallCar")}
+            </button>
+            <button type="button" onClick={() => applyPreset("suv", "draft")}>
+              {text("presetSuv")}
+            </button>
+            <button type="button" onClick={() => applyPreset("van", "draft")}>
+              {text("presetVan")}
+            </button>
+            <button type="button" onClick={() => applyPreset("motorcycle", "draft")}>
+              {text("presetMotorcycle")}
+            </button>
+          </div>
+          <label className="field">
+            {text("vehicleClass")}
+            <select
+              value={draft.class}
+              onChange={(event) =>
+                setDraft({ ...draft, class: event.target.value as VehicleClass })
+              }
+            >
+              <option value="car">{text("classCar")}</option>
+              <option value="motorcycle">{text("classMotorcycle")}</option>
+              <option value="van">{text("classVan")}</option>
+            </select>
+          </label>
+          <label className="field">
+            {text("length")}
+            <input
+              type="number"
+              step="0.01"
+              value={draft.length_m}
+              onChange={(event) =>
+                setDraft({ ...draft, length_m: Number(event.target.value) })
+              }
+            />
+          </label>
+          <label className="field">
+            {text("width")}
+            <input
+              type="number"
+              step="0.01"
+              value={draft.width_m}
+              onChange={(event) =>
+                setDraft({ ...draft, width_m: Number(event.target.value) })
+              }
+            />
+          </label>
+          <label className="field">
+            {text("height")}
+            <input
+              type="number"
+              step="0.01"
+              value={draft.height_m}
+              onChange={(event) =>
+                setDraft({ ...draft, height_m: Number(event.target.value) })
+              }
+            />
+          </label>
+          <label className="field">
+            {text("powertrain")}
+            <select
+              value={draft.powertrain}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  powertrain: event.target.value as Powertrain,
+                })
+              }
+            >
+              <option value="petrol_diesel">{text("petrolDiesel")}</option>
+              <option value="hybrid">{text("hybrid")}</option>
+              <option value="electric">{text("electric")}</option>
+            </select>
+          </label>
+          {draft.powertrain === "electric" ? (
+            <fieldset className="field">
+              <legend>{text("evConnectors")}</legend>
+              {connectors.map((connector) => (
+                <label key={connector}>
+                  <input
+                    type="checkbox"
+                    checked={draft.evConnectors.includes(connector)}
+                    onChange={(event) => {
+                      const next = event.target.checked
+                        ? [...draft.evConnectors, connector]
+                        : draft.evConnectors.filter((item) => item !== connector);
+                      setDraft({ ...draft, evConnectors: next });
+                    }}
+                  />{" "}
+                  {connector === "type2" ? text("connectorType2") : text("connectorCcs")}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          <label className="field">
+            {text("disabledPermit")}
+            <select
+              value={draft.disabledPermit ? "yes" : "no"}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  disabledPermit: event.target.value === "yes",
+                })
+              }
+            >
+              <option value="no">{text("no")}</option>
+              <option value="yes">{text("yes")}</option>
+            </select>
+          </label>
+          <label className="field">
+            {text("residentDistrict")}
+            <select
+              value={draft.residentDistrict ?? ""}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  residentDistrict:
+                    event.target.value === "" ? null : Number(event.target.value),
+                })
+              }
+            >
+              <option value="">{text("residentNone")}</option>
+              {Array.from({ length: 23 }, (_, index) => index + 1).map((district) => (
+                <option key={district} value={district}>
+                  {district}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="primary" onClick={saveDraftVehicle}>
+            {text("addVehicle")}
+          </button>
+        </div>
+      ) : (
       <div className="workspace-layout">
         <aside className="desktop-sidebar">
         <div className="panel">
           <h2>{text("vehicleTitle")}</h2>
           <p>{text("vehicleHint")}</p>
+          <p>{vehicleLabel(vehicle)}</p>
+          <button type="button" className="ghost" onClick={switchVehicle}>
+            {text("switchVehicle")}
+          </button>
           <p>{text("presets")}</p>
           <div className="row presets">
             <button type="button" onClick={() => applyPreset("small_car")}>
@@ -799,6 +1032,7 @@ export function App() {
           </section>
         </main>
       </div>
+      )}
 
       <footer className="footer">
         <p>{text("footerSigns")}</p>

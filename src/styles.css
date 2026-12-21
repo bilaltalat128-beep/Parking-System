@@ -445,6 +445,30 @@ details summary {
   color: #1f2933;
 }
 
+.login-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  max-width: 36rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.vehicle-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0.8rem 0 1.2rem;
+}
+
+.vehicle-choice article {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.8rem;
+  background: var(--surface);
+}
+
 .footer {
   flex-shrink: 0;
   display: flex;
