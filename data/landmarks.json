@@ -1,0 +1,50 @@
+{
+  "note": "Short built-in destination list. Coordinates come from OpenStreetMap Nominatim on 2026-12-21, except Stephansplatz which uses the prototype spec centre.",
+  "landmarks": [
+    {
+      "id": "stephansplatz",
+      "name_en": "Stephansplatz",
+      "name_de": "Stephansplatz",
+      "lat": 48.2082,
+      "lng": 16.3738,
+      "source_url": "https://nominatim.openstreetmap.org/search?q=Stephansplatz+Wien",
+      "last_verified": "2026-12-21"
+    },
+    {
+      "id": "karlsplatz",
+      "name_en": "Karlsplatz",
+      "name_de": "Karlsplatz",
+      "lat": 48.2009961,
+      "lng": 16.3691424,
+      "source_url": "https://nominatim.openstreetmap.org/search?q=Karlsplatz+Wien",
+      "last_verified": "2026-12-21"
+    },
+    {
+      "id": "rathausplatz",
+      "name_en": "Rathausplatz",
+      "name_de": "Rathausplatz",
+      "lat": 48.2105525,
+      "lng": 16.3595041,
+      "source_url": "https://nominatim.openstreetmap.org/search?q=Rathausplatz+Wien",
+      "last_verified": "2026-12-21"
+    },
+    {
+      "id": "schwedenplatz",
+      "name_en": "Schwedenplatz",
+      "name_de": "Schwedenplatz",
+      "lat": 48.2117924,
+      "lng": 16.377606,
+      "source_url": "https://nominatim.openstreetmap.org/search?q=Schwedenplatz+Wien",
+      "last_verified": "2026-12-21"
+    },
+    {
+      "id": "museumsquartier",
+      "name_en": "MuseumsQuartier",
+      "name_de": "MuseumsQuartier",
+      "lat": 48.2031834,
+      "lng": 16.3583461,
+      "source_url": "https://nominatim.openstreetmap.org/search?q=MuseumsQuartier+Wien",
+      "last_verified": "2026-12-21"
+    }
+  ]
+}
