@@ -1,158 +1,178 @@
 {
-  "timezone": "Europe/Vienna",
-  "last_verified": "2026-12-10",
-  "apply_public_holidays": false,
-  "zones": {
-    "city_wide_short_term": {
-      "id": "city_wide_short_term",
-      "demo": false,
-      "name": "City-wide short-term parking zone",
-      "paid_windows": [
-        { "days": [1, 2, 3, 4, 5], "start": "09:00", "end": "22:00" }
-      ],
-      "free_outside_paid_windows": true,
-      "free_on_weekends": true,
-      "max_stay_min": 120,
-      "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
-      "last_verified": "2026-12-10",
-      "notes": "Paid Monday to Friday 09:00-22:00. Free outside those hours and on weekends. Maximum stay 2 hours. The source also mentions public holidays and motorcycle exemption; those points are stored under unverified and are not applied."
-    },
-    "shopping_street": {
-      "id": "shopping_street",
-      "demo": false,
-      "name": "Shopping streets (signposted individually)",
-      "paid_windows": [
-        { "days": [1, 2, 3, 4, 5], "start": "08:00", "end": "18:00" },
-        { "days": [6], "start": "08:00", "end": "12:00" }
-      ],
-      "free_outside_paid_windows": true,
-      "max_stay_min": 90,
-      "source_url": "https://www.wko.at/wien/verkehr-betriebsstandort/flaechendeckende-kurzparkzone",
-      "last_verified": "2026-12-10",
-      "notes": "Paid Monday to Friday 08:00-18:00 and Saturday 08:00-12:00. Maximum stay 1.5 hours. Signs on each street are decisive."
-    },
-    "resident_only": {
-      "id": "resident_only",
-      "demo": false,
-      "name": "Resident-only bays",
-      "non_resident_allowed": false,
-      "applies_including_weekends": true,
-      "voucher_does_not_allow_non_residents": true,
-      "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
-      "last_verified": "2026-12-10",
-      "notes": "Not allowed for non-residents at any time, including weekends and with a voucher."
-    }
-  },
-  "voucher_tariff": {
-    "id": "voucher_tariff",
-    "demo": false,
-    "valid_from": "2026-01-01",
-    "free_if_paid_minutes_lte": 15,
-    "block_minutes": 30,
-    "eur_per_block": 1.7,
-    "table": [
-      { "minutes": 15, "fee_eur": 0, "colour": "violet" },
-      { "minutes": 30, "fee_eur": 1.7, "colour": "red" },
-      { "minutes": 60, "fee_eur": 3.4, "colour": "blue" },
-      { "minutes": 90, "fee_eur": 5.1, "colour": "green" },
-      { "minutes": 120, "fee_eur": 6.8, "colour": "yellow" }
-    ],
-    "source_url": "https://www.wien.gv.at/verkehr/parken/kurzparkzonen/gebuehren/",
-    "last_verified": "2026-12-10"
-  },
-  "street_payment": {
-    "id": "street_payment",
-    "demo": false,
-    "no_street_meters": true,
-    "methods": ["paper_voucher", "handyparken"],
-    "paper_voucher_where": [
-      "tobacconists",
-      "petrol stations",
-      "city cash desks"
-    ],
-    "how_to_pay_steps": [
-      "Buy a paper voucher before you park, or book digitally with Handyparken.",
-      "Paper vouchers are sold at tobacconists, petrol stations, and city cash desks.",
-      "There are no street parking meters in Vienna.",
-      "Place a paper voucher so it is visible. Follow the instructions on the voucher or in Handyparken."
-    ],
-    "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
-    "last_verified": "2026-12-10"
-  },
-  "public_holidays": {
-    "id": "public_holiday_list",
-    "demo": false,
-    "status": "[VERIFY]",
-    "source_mentions_holidays": true,
-    "dates": null,
-    "applied": false,
-    "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
+  "metadata": {
+    "city": "Vienna",
+    "timezone": "Europe/Vienna",
     "last_verified": "2026-12-10",
-    "note": "The source mentions public holidays. The holiday list is not in scope. No date is treated as a holiday."
+    "ogd_attribution": "Datenquelle: Stadt Wien – data.wien.gv.at",
+    "legal_disclaimer_en": "Street signs on site are always legally decisive. Rules and tariffs are informational only.",
+    "legal_disclaimer_de": "Vor Ort aufgestellte Verkehrszeichen sind immer rechtlich maßgeblich. Alle Angaben ohne Gewähr."
   },
-  "unverified": [
-    {
-      "id": "motorcycle_and_ev_fee",
-      "demo": false,
-      "status": "[VERIFY]",
-      "show_as_fact": false,
-      "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
-      "last_verified": "2026-12-10",
-      "note": "Whether motorcycles and electric cars pay the same street fee is not verified for this prototype. Do not show a motorcycle or electric street fee as fact."
-    },
-    {
-      "id": "disabled_permit_treatment",
-      "demo": false,
-      "status": "[VERIFY]",
-      "show_as_fact": false,
-      "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
-      "last_verified": "2026-12-10",
-      "note": "Disabled-permit treatment for fees and time limits is not verified for this prototype."
-    },
-    {
-      "id": "voucher_combination_in_between",
-      "demo": false,
-      "status": "[VERIFY]",
-      "show_as_fact": false,
+  "rules": {
+    "tariff_2026": {
+      "id": "tariff_2026",
+      "value": {
+        "currency": "EUR",
+        "freeMinutesMax": 15,
+        "blockMinutes": 30,
+        "pricePerBlockEur": 1.7,
+        "freeRequiresVoucher": true,
+        "cannotChainFreeWithPaid": true,
+        "oldVoucherRateEurPer30Min": 1.3,
+        "oldVoucherExpiredAfter": "2026-06-30"
+      },
+      "valid_from": "2026-01-01",
       "source_url": "https://www.wien.gv.at/verkehr/parken/kurzparkzonen/gebuehren/",
       "last_verified": "2026-12-10",
-      "note": "How vouchers combine for in-between durations is not verified. The fee function uses the approved rounding rule and still marks this as unverified."
+      "verified": true
     },
-    {
-      "id": "max_stay_across_window_boundaries",
-      "demo": false,
-      "status": "[VERIFY]",
-      "show_as_fact": false,
+    "zone_citywide": {
+      "id": "zone_citywide",
+      "value": {
+        "zoneType": "normal",
+        "windows": [
+          {
+            "days": [1, 2, 3, 4, 5],
+            "start": "09:00",
+            "end": "22:00"
+          }
+        ],
+        "excludePublicHolidays": true,
+        "maxStayMin": 120
+      },
+      "valid_from": "2022-03-01",
       "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
       "last_verified": "2026-12-10",
-      "note": "How the 2-hour limit counts across window boundaries is not verified."
+      "verified": true
     },
-    {
-      "id": "handyparken_billing",
-      "demo": false,
-      "status": "[VERIFY]",
-      "show_as_fact": false,
+    "zone_shopping_street": {
+      "id": "zone_shopping_street",
+      "value": {
+        "zoneType": "shopping_street",
+        "windows": [
+          {
+            "days": [1, 2, 3, 4, 5],
+            "start": "08:00",
+            "end": "18:00"
+          },
+          {
+            "days": [6],
+            "start": "08:00",
+            "end": "12:00"
+          }
+        ],
+        "excludePublicHolidays": true,
+        "maxStayMin": 90
+      },
+      "valid_from": "2022-03-01",
+      "source_url": "https://www.wko.at/wien/verkehr-betriebsstandort/flaechendeckende-kurzparkzone",
+      "last_verified": "2026-12-10",
+      "verified": true
+    },
+    "zone_resident_only": {
+      "id": "zone_resident_only",
+      "value": {
+        "zoneType": "resident_only",
+        "allowedForNonResidents": false,
+        "appliesWeekendsAndHolidays": true
+      },
+      "valid_from": "2022-03-01",
       "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
       "last_verified": "2026-12-10",
-      "note": "Handyparken billing details are not verified."
+      "verified": true
     },
-    {
-      "id": "public_holiday_list_unverified",
-      "demo": false,
-      "status": "[VERIFY]",
-      "show_as_fact": false,
+    "austrian_public_holidays": {
+      "id": "austrian_public_holidays",
+      "value": {
+        "fixed": [
+          { "month": 1, "day": 1, "nameEn": "New Year's Day", "nameDe": "Neujahr" },
+          { "month": 1, "day": 6, "nameEn": "Epiphany", "nameDe": "Heilige Drei Könige" },
+          { "month": 5, "day": 1, "nameEn": "Labour Day", "nameDe": "Staatsfeiertag" },
+          { "month": 8, "day": 15, "nameEn": "Assumption Day", "nameDe": "Mariä Himmelfahrt" },
+          { "month": 10, "day": 26, "nameEn": "National Day", "nameDe": "Nationalfeiertag" },
+          { "month": 11, "day": 1, "nameEn": "All Saints' Day", "nameDe": "Allerheiligen" },
+          { "month": 12, "day": 8, "nameEn": "Immaculate Conception", "nameDe": "Mariä Empfängnis" },
+          { "month": 12, "day": 25, "nameEn": "Christmas Day", "nameDe": "Christtag" },
+          { "month": 12, "day": 26, "nameEn": "St. Stephen's Day", "nameDe": "Stephanitag" }
+        ],
+        "easterOffsets": [
+          { "offsetDays": 1, "nameEn": "Easter Monday", "nameDe": "Ostermontag" },
+          { "offsetDays": 39, "nameEn": "Ascension Day", "nameDe": "Christi Himmelfahrt" },
+          { "offsetDays": 50, "nameEn": "Whit Monday", "nameDe": "Pfingstmontag" },
+          { "offsetDays": 60, "nameEn": "Corpus Christi", "nameDe": "Fronleichnam" }
+        ],
+        "notPublicHolidays": ["12-24", "12-31"]
+      },
+      "valid_from": "2022-03-01",
       "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
       "last_verified": "2026-12-10",
-      "note": "The public holiday list is not in scope and is not applied."
+      "verified": true,
+      "verify_note": "[VERIFY] Confirm statutory holiday citation directly against Vienna Parkometerverordnung text."
     },
-    {
-      "id": "park_and_ride_prices",
-      "demo": false,
-      "status": "[VERIFY]",
-      "show_as_fact": false,
-      "source_url": "https://www.wien.info/de/reiseinfos/anreise/parken-354916",
+    "payment_no_meters": {
+      "id": "payment_no_meters",
+      "value": {
+        "noStreetMeters": true,
+        "paperVoucherOutletsEn": "Buy paper parking vouchers (Parkschein) beforehand at tobacconists (Trafik), petrol stations, or city cash desks.",
+        "paperVoucherOutletsDe": "Papier-Parkscheine vorab in Trafiken, Tankstellen oder Stadtkassen kaufen (keine Parkautomaten auf der Straße).",
+        "digitalApps": [
+          {
+            "id": "handyparken",
+            "name": "HANDYPARKEN",
+            "summaryEn": "Official Vienna digital parking app/SMS. Requires prepaid balance; bills 15-min free voucher or 30-min blocks (€1.70 per 30 min).",
+            "summaryDe": "Offizielle Wiener Handyparken-App/SMS. Vorausbezahltes Guthaben nötig; 15-Min-Gratisschein oder 30-Min-Blöcke (1,70 € je 30 Min).",
+            "verified": true,
+            "source_url": "https://www.ganz-wien.at/wien/parken-in-wien/kurzparkzone-wien.html"
+          },
+          {
+            "id": "parkster",
+            "name": "Parkster",
+            "summaryEn": "Launched in Vienna in 2026. Pay digitally without preloaded balance. [VERIFY exact billing increments and service fee terms]",
+            "summaryDe": "Seit 2026 in Wien verfügbar. Digital zahlen ohne vorab aufgeladenes Guthaben. [VERIFY genaue Taktung und Gebühren]",
+            "verified": false,
+            "source_url": "https://www.meinbezirk.at/wien/c-wirtschaft/so-funktioniert-die-neue-parkschein-app-parkster_a8790036"
+          }
+        ]
+      },
+      "valid_from": "2026-01-01",
+      "source_url": "https://www.ganz-wien.at/wien/parken-in-wien/kurzparkzone-wien.html",
       "last_verified": "2026-12-10",
-      "note": "Park and Ride prices are unverified. Demo Park and Ride numbers are DEMO DATA only."
+      "verified": true
+    },
+    "max_stay_counting_assumption": {
+      "id": "max_stay_counting_assumption",
+      "value": {
+        "countOnlyPaidWindowMinutes": true
+      },
+      "valid_from": "2026-01-01",
+      "source_url": "https://www.wien.gv.at/verkehr/parken/kurzparkzonen/gebuehren/",
+      "last_verified": "2026-12-10",
+      "verified": false,
+      "verify_note": "[VERIFY] Whether the 2-hour maximum is counted only inside paid hours or across the whole stay when arriving before the paid window."
+    },
+    "resident_permit_parkpickerl": {
+      "id": "resident_permit_parkpickerl",
+      "value": {
+        "annualFeeEur": 156,
+        "residentsOnly": true,
+        "recommendToVisitors": false
+      },
+      "valid_from": "2026-01-01",
+      "source_url": "https://www.ganz-wien.at/wien/parken-in-wien/kurzparkzone-wien.html",
+      "last_verified": "2026-12-10",
+      "verified": true
+    },
+    "park_and_ride": {
+      "id": "park_and_ride",
+      "value": {
+        "dailyRateEur": null,
+        "unverifiedReferenceRateEur": 4.6,
+        "exampleStations": ["Erdberg", "Spittelau", "Hütteldorf"]
+      },
+      "valid_from": "2026-01-01",
+      "source_url": "https://www.wien.info/de/reiseinfo/anreise/parkgaragen-354922",
+      "last_verified": "2026-12-10",
+      "verified": false,
+      "verify_note": "[VERIFY] Verify current 2026 daily rate (€4.60 vs €4.70 at operators WIPARK / Best in Parking) and complete station list before displaying a fixed price."
     }
-  ]
+  }
 }

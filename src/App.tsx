@@ -1,599 +1,226 @@
-import { useMemo, useState } from "react";
-import landmarksFile from "../data/landmarks.json";
-import placesFile from "../data/places.demo.json";
-import presetsFile from "../data/vehicle_presets.json";
-import rankingFile from "../data/ranking_config.json";
-import rulesFile from "../data/rules.json";
-import { t, type MessageKey } from "./i18n/index.ts";
-import { MapView } from "./MapView.tsx";
-import { rankPlaces } from "./matching/index.ts";
+import { useEffect, useMemo, useState } from 'react';
 import {
-  loadLanguage,
-  loadVehicle,
-  saveLanguage,
-  saveVehicle,
-} from "./storage.ts";
-import type {
-  Language,
-  Place,
-  Powertrain,
-  RankedResult,
-  RankingConfig,
-  RulesData,
-  VehicleClass,
-  VehicleProfile,
-} from "./types.ts";
+  calculate,
+  getViennaParts,
+  parseViennaWallTime,
+  type ParkingResult,
+  type ZoneClassification,
+} from './fee';
+import { loadRules, type RulesFile } from './rules';
+import { BottomSheet } from './ui/BottomSheet';
+import { ControlsBar } from './ui/ControlsBar';
+import { GaragesPanel } from './ui/GaragesPanel';
+import { loadGeodata, type LoadedGeodata } from './ui/geodataLoader';
+import { HeaderBar, type ThemeMode } from './ui/HeaderBar';
+import { HowToPayStepper } from './ui/HowToPayStepper';
+import { UI_COPY, type Lang } from './ui/i18n';
+import { ParkingMap } from './ui/ParkingMap';
+import { ReportModal } from './ui/ReportModal';
+import { ResultCard } from './ui/ResultCard';
+import { SearchBar, VIENNA_PRESETS, type SelectedLocation } from './ui/SearchBar';
+import { DayTimeline } from './ui/DayTimeline';
+import { buildDayTimeline } from './ui/timelineHelper';
 
-const places = placesFile.places as Place[];
-const rules = rulesFile as RulesData;
-const ranking = rankingFile as RankingConfig;
-const landmarks = landmarksFile.landmarks;
-const presets = presetsFile.presets;
-const STAYS = [15, 30, 60, 90, 120];
-
-function toLocalInputValue(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+function getNowViennaInput(): string {
+  const p = getViennaParts(new Date());
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${p.dateKey}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
-function typeKey(type: string): MessageKey {
-  if (type === "garage") return "typeGarage";
-  if (type === "park_and_ride") return "typeParkRide";
-  if (type === "resident_bay") return "typeResident";
-  if (type === "ev_bay") return "typeEv";
-  return "typeKerb";
+function getInitialTheme(): ThemeMode {
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'light';
 }
 
-function payKey(method: string): MessageKey | null {
-  if (method === "paper_voucher") return "payPaper";
-  if (method === "handyparken") return "payHandy";
-  if (method === "card") return "payCard";
-  if (method === "cash") return "payCash";
-  if (method === "app") return "payApp";
-  return null;
-}
+function buildStatusSummary(
+  lang: Lang,
+  result: ParkingResult,
+  arrivalDate: Date,
+  durationMin: number,
+  rules: RulesFile,
+): string {
+  const t = UI_COPY[lang];
+  if (result.status === 'forbidden') return t.statusSummaryForbidden;
+  if (result.status === 'unknown') return t.statusSummaryUnknown;
 
-function voucherColour(minutes: number, fee: number | null): string | null {
-  if (fee == null) return null;
-  const row = rules.voucher_tariff.table.find((item) => item.fee_eur === fee);
-  if (row) return row.colour;
-  if (minutes <= 15) return "violet";
-  return null;
+  if (result.status === 'paid') {
+    const zoneForTl = result.zoneType === 'shopping_street' ? 'shopping_street' : 'normal';
+    const tl = buildDayTimeline(zoneForTl, arrivalDate, durationMin, rules);
+    if (result.paidFrom && tl.freeFromLabel) {
+      const arrivalHHMM = getViennaParts(arrivalDate);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const nowStr = `${pad(arrivalHHMM.hour)}:${pad(arrivalHHMM.minute)}`;
+      const paidStartStr = result.paidFrom.slice(11, 16);
+      if (paidStartStr > nowStr) {
+        return `${t.statusSummaryPaidLater} ${paidStartStr}`;
+      }
+      return `${t.statusSummaryPaid} ${tl.freeFromLabel}`;
+    }
+    return `${t.statusSummaryPaid} ${result.paidUntil?.slice(11, 16) ?? ''}`.trim();
+  }
+
+  return t.statusSummaryFree;
 }
 
 export function App() {
-  const [language, setLanguage] = useState<Language>(loadLanguage);
-  const [vehicle, setVehicle] = useState<VehicleProfile>(loadVehicle);
-  const [landmarkId, setLandmarkId] = useState(landmarks[0]?.id ?? "stephansplatz");
-  const [origin, setOrigin] = useState({
-    lat: landmarks[0]?.lat ?? 48.2082,
-    lng: landmarks[0]?.lng ?? 16.3738,
-    label: "Stephansplatz",
-  });
-  const [arrival, setArrival] = useState(toLocalInputValue(new Date()));
-  const [stayChoice, setStayChoice] = useState<number | "custom">(60);
-  const [customStay, setCustomStay] = useState(45);
-  const [results, setResults] = useState<RankedResult[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [tilesFailed, setTilesFailed] = useState(false);
-  const [locationMessage, setLocationMessage] = useState("");
-  const [stayError, setStayError] = useState("");
+  const rules = useMemo(() => loadRules(), []);
+  const [lang, setLang] = useState<Lang>('en');
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const t = UI_COPY[lang];
 
-  const text = (key: MessageKey) => t(language, key);
-  const stayMinutes = stayChoice === "custom" ? customStay : stayChoice;
-  const selected = results.find((item) => item.place.id === (detailId ?? selectedId));
+  const [geodata, setGeodata] = useState<LoadedGeodata | null>(null);
+  const [geoError, setGeoError] = useState(false);
 
-  const connectors = useMemo(() => ["type2", "ccs"], []);
+  const [selected, setSelected] = useState<SelectedLocation>(VIENNA_PRESETS[0]);
+  const [arrivalInput, setArrivalInput] = useState<string>(() => getNowViennaInput());
+  const [durationMin, setDurationMin] = useState<number>(60);
+  const [reportOpen, setReportOpen] = useState(false);
 
-  function updateVehicle(next: VehicleProfile) {
-    setVehicle(next);
-    saveVehicle(next);
-  }
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
-  function changeLanguage(next: Language) {
-    setLanguage(next);
-    saveLanguage(next);
-  }
+  useEffect(() => {
+    loadGeodata()
+      .then((data) => setGeodata(data))
+      .catch(() => setGeoError(true));
+  }, []);
 
-  function applyPreset(id: string) {
-    const preset = presets.find((item) => item.id === id);
-    if (!preset) return;
-    updateVehicle({
-      ...vehicle,
-      class: preset.class as VehicleClass,
-      length_m: preset.length_m,
-      width_m: preset.width_m,
-      height_m: preset.height_m,
-    });
-  }
-
-  function useLandmark(id: string) {
-    const landmark = landmarks.find((item) => item.id === id);
-    if (!landmark) return;
-    setLandmarkId(id);
-    setOrigin({
-      lat: landmark.lat,
-      lng: landmark.lng,
-      label: language === "de" ? landmark.name_de : landmark.name_en,
-    });
-  }
-
-  function useMyLocation() {
-    if (!navigator.geolocation) {
-      setLocationMessage(text("locationError"));
-      return;
+  const zone: ZoneClassification = useMemo(() => {
+    if (!geodata) {
+      return { zoneType: 'unknown', source: 'outside' };
     }
-    setLocationMessage(text("locating"));
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setOrigin({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          label: text("originGps"),
-        });
-        setLocationMessage("");
-      },
-      () => setLocationMessage(text("locationError")),
-    );
-  }
+    return geodata.zoneIndex.lookup(selected.lat, selected.lng);
+  }, [geodata, selected.lat, selected.lng]);
 
-  function runSearch() {
-    if (!stayMinutes || stayMinutes < 1) {
-      setStayError(text("customStayInvalid"));
-      return;
+  const arrivalDate = useMemo(() => {
+    try {
+      return parseViennaWallTime(arrivalInput);
+    } catch {
+      return new Date();
     }
-    setStayError("");
-    const ranked = rankPlaces(
-      places,
-      vehicle,
-      origin,
-      new Date(arrival),
-      stayMinutes,
-      rules,
-      ranking,
-    );
-    setResults(ranked);
-    setSelectedId(ranked[0]?.place.id ?? null);
-    setDetailId(null);
-  }
+  }, [arrivalInput]);
 
-  function feeLabel(result: RankedResult): string {
-    if (result.fee.status === "forbidden") return text("feeForbidden");
-    if (result.fee.fee_eur == null) return text("feeUnknown");
-    if (result.fee.fee_eur === 0) return text("feeFree");
-    return `EUR ${result.fee.fee_eur.toFixed(2)}`;
-  }
+  const result = useMemo(
+    () => calculate(zone, arrivalDate, durationMin, rules),
+    [zone, arrivalDate, durationMin, rules],
+  );
 
-  const voucher =
-    selected &&
-    selected.place.tariff_type.includes("city") &&
-    selected.fee.fee_eur != null
-      ? voucherColour(stayMinutes, selected.fee.fee_eur)
-      : null;
+  const statusSummary = useMemo(
+    () => buildStatusSummary(lang, result, arrivalDate, durationMin, rules),
+    [lang, result, arrivalDate, durationMin, rules],
+  );
+
+  const renderPanelBody = (idPrefix: string) => (
+    <div className="panel-stack">
+      <ControlsBar
+        idPrefix={idPrefix}
+        lang={lang}
+        arrivalInput={arrivalInput}
+        onArrivalChange={setArrivalInput}
+        onResetNow={() => setArrivalInput(getNowViennaInput())}
+        durationMin={durationMin}
+        onDurationChange={setDurationMin}
+      />
+
+      {!geodata && !geoError && <p className="inline-feedback">{t.loadingGeodata}</p>}
+      {geoError && (
+        <p className="inline-feedback is-error" role="alert">
+          {t.geodataError}
+        </p>
+      )}
+
+      {geodata && (
+        <>
+          <ResultCard
+            lang={lang}
+            result={result}
+            zone={zone}
+            arrivalDate={arrivalDate}
+            locationLabel={selected.label}
+          />
+
+          <DayTimeline
+            lang={lang}
+            zoneType={result.zoneType}
+            arrivalDate={arrivalDate}
+            durationMin={durationMin}
+          />
+
+          <HowToPayStepper lang={lang} result={result} />
+        </>
+      )}
+
+      <GaragesPanel
+        lang={lang}
+        lat={selected.lat}
+        lng={selected.lng}
+        garagenFc={geodata?.garagenFc ?? null}
+        onFocusGarage={(lat, lng, label) => setSelected({ lat, lng, label })}
+      />
+    </div>
+  );
 
   return (
-    <div className="app">
-      <div className="banner">{text("demoBanner")}</div>
-      <header className="topbar">
-        <h1>{text("appName")}</h1>
-        <div className="lang" role="group" aria-label={text("language")}>
-          <button
-            type="button"
-            className={language === "en" ? "active" : ""}
-            onClick={() => changeLanguage("en")}
-          >
-            EN
-          </button>{" "}
-          <button
-            type="button"
-            className={language === "de" ? "active" : ""}
-            onClick={() => changeLanguage("de")}
-          >
-            DE
-          </button>
-        </div>
-      </header>
+    <div className="app-viewport">
+      <HeaderBar
+        lang={lang}
+        onLangChange={setLang}
+        theme={theme}
+        onThemeToggle={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        onOpenReport={() => setReportOpen(true)}
+      />
 
-      <div className="layout">
-        <aside className="panel">
-          <h2>{text("vehicleTitle")}</h2>
-          <p>{text("vehicleHint")}</p>
-          <p>{text("presets")}</p>
-          <div className="row presets">
-            <button type="button" onClick={() => applyPreset("small_car")}>
-              {text("presetSmallCar")}
-            </button>
-            <button type="button" onClick={() => applyPreset("suv")}>
-              {text("presetSuv")}
-            </button>
-            <button type="button" onClick={() => applyPreset("van")}>
-              {text("presetVan")}
-            </button>
-            <button type="button" onClick={() => applyPreset("motorcycle")}>
-              {text("presetMotorcycle")}
-            </button>
+      <div className="workspace-layout">
+        <aside className="desktop-sidebar">
+          <SearchBar lang={lang} selectedLabel={selected.label} onSelect={setSelected} />
+          <div className="desktop-status-line">
+            <span className={`sheet-status-dot tone-${result.status}`} aria-hidden="true" />
+            <span>{statusSummary}</span>
           </div>
-          <p>{text("estimateNote")}</p>
-          <label className="field">
-            {text("vehicleClass")}
-            <select
-              value={vehicle.class}
-              onChange={(event) =>
-                updateVehicle({
-                  ...vehicle,
-                  class: event.target.value as VehicleClass,
-                })
-              }
-            >
-              <option value="car">{text("classCar")}</option>
-              <option value="motorcycle">{text("classMotorcycle")}</option>
-              <option value="van">{text("classVan")}</option>
-            </select>
-          </label>
-          <label className="field">
-            {text("length")}
-            <input
-              type="number"
-              step="0.01"
-              value={vehicle.length_m}
-              onChange={(event) =>
-                updateVehicle({ ...vehicle, length_m: Number(event.target.value) })
-              }
-            />
-          </label>
-          <label className="field">
-            {text("width")}
-            <input
-              type="number"
-              step="0.01"
-              value={vehicle.width_m}
-              onChange={(event) =>
-                updateVehicle({ ...vehicle, width_m: Number(event.target.value) })
-              }
-            />
-          </label>
-          <label className="field">
-            {text("height")}
-            <input
-              type="number"
-              step="0.01"
-              value={vehicle.height_m}
-              onChange={(event) =>
-                updateVehicle({ ...vehicle, height_m: Number(event.target.value) })
-              }
-            />
-          </label>
-          <label className="field">
-            {text("powertrain")}
-            <select
-              value={vehicle.powertrain}
-              onChange={(event) =>
-                updateVehicle({
-                  ...vehicle,
-                  powertrain: event.target.value as Powertrain,
-                })
-              }
-            >
-              <option value="petrol_diesel">{text("petrolDiesel")}</option>
-              <option value="hybrid">{text("hybrid")}</option>
-              <option value="electric">{text("electric")}</option>
-            </select>
-          </label>
-          {vehicle.powertrain === "electric" ? (
-            <fieldset className="field">
-              <legend>{text("evConnectors")}</legend>
-              {connectors.map((connector) => (
-                <label key={connector}>
-                  <input
-                    type="checkbox"
-                    checked={vehicle.evConnectors.includes(connector)}
-                    onChange={(event) => {
-                      const next = event.target.checked
-                        ? [...vehicle.evConnectors, connector]
-                        : vehicle.evConnectors.filter((item) => item !== connector);
-                      updateVehicle({ ...vehicle, evConnectors: next });
-                    }}
-                  />{" "}
-                  {connector === "type2" ? text("connectorType2") : text("connectorCcs")}
-                </label>
-              ))}
-            </fieldset>
-          ) : null}
-          <label className="field">
-            {text("disabledPermit")}
-            <select
-              value={vehicle.disabledPermit ? "yes" : "no"}
-              onChange={(event) =>
-                updateVehicle({
-                  ...vehicle,
-                  disabledPermit: event.target.value === "yes",
-                })
-              }
-            >
-              <option value="no">{text("no")}</option>
-              <option value="yes">{text("yes")}</option>
-            </select>
-          </label>
-          <label className="field">
-            {text("residentDistrict")}
-            <select
-              value={vehicle.residentDistrict ?? ""}
-              onChange={(event) =>
-                updateVehicle({
-                  ...vehicle,
-                  residentDistrict:
-                    event.target.value === "" ? null : Number(event.target.value),
-                })
-              }
-            >
-              <option value="">{text("residentNone")}</option>
-              {Array.from({ length: 23 }, (_, index) => index + 1).map((district) => (
-                <option key={district} value={district}>
-                  {district}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>{text("saved")}</p>
-
-          <h2>{text("searchTitle")}</h2>
-          <button type="button" className="ghost" onClick={useMyLocation}>
-            {text("myLocation")}
-          </button>
-          {locationMessage ? <p>{locationMessage}</p> : null}
-          <label className="field">
-            {text("destination")}
-            <select
-              value={landmarkId}
-              onChange={(event) => useLandmark(event.target.value)}
-            >
-              {landmarks.map((landmark) => (
-                <option key={landmark.id} value={landmark.id}>
-                  {language === "de" ? landmark.name_de : landmark.name_en}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            {text("arrival")}
-            <input
-              type="datetime-local"
-              value={arrival}
-              onChange={(event) => setArrival(event.target.value)}
-            />
-          </label>
-          <p>{text("stay")}</p>
-          <div className="row stay-options">
-            {STAYS.map((minutes) => (
-              <button
-                key={minutes}
-                type="button"
-                className={stayChoice === minutes ? "active" : ""}
-                onClick={() => setStayChoice(minutes)}
-              >
-                {minutes} {text("minutes")}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={stayChoice === "custom" ? "active" : ""}
-              onClick={() => setStayChoice("custom")}
-            >
-              {text("stayCustom")}
-            </button>
-          </div>
-          {stayChoice === "custom" ? (
-            <label className="field">
-              {text("stayCustom")}
-              <input
-                type="number"
-                min={1}
-                value={customStay}
-                onChange={(event) => setCustomStay(Number(event.target.value))}
-              />
-            </label>
-          ) : null}
-          {stayError ? <p>{stayError}</p> : null}
-          <button type="button" className="primary" onClick={runSearch}>
-            {text("search")}
-          </button>
-          <p>{text("unknownNeverFits")}</p>
-          <p>{text("holidayNote")}</p>
+          {renderPanelBody('desktop')}
         </aside>
 
-        <section className="map-wrap" aria-label={text("mapTitle")}>
-          {tilesFailed ? (
-            <div className="map-fallback">{text("tilesFailed")}</div>
-          ) : (
-            <MapView
-              origin={origin}
-              results={results}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onTilesFailed={() => setTilesFailed(true)}
-              onTilesLoaded={() => setTilesFailed(false)}
+        <main className="map-pane">
+          <div className="mobile-floating-search">
+            <SearchBar
+              lang={lang}
+              selectedLabel={selected.label}
+              onSelect={setSelected}
+              compact
             />
-          )}
-        </section>
+          </div>
 
-        <section className="sheet">
-          {detailId && selected ? (
-            <div className="detail">
-              <button type="button" className="ghost" onClick={() => setDetailId(null)}>
-                {text("back")}
-              </button>
-              <h2>{selected.place.name}</h2>
-              <p>
-                <span className={`fit fit-${selected.match.status}`}>
-                  <span aria-hidden="true">
-                    {selected.match.status === "fits"
-                      ? "✓"
-                      : selected.match.status === "does_not_fit"
-                        ? "✕"
-                        : "?"}
-                  </span>
-                  {selected.match.status === "fits"
-                    ? text("fits")
-                    : selected.match.status === "does_not_fit"
-                      ? text("doesNotFit")
-                      : text("unknown")}
-                </span>
-              </p>
-              <h3>{text("feeBreakdown")}</h3>
-              <p>
-                {text("fee")}: {feeLabel(selected)}
-              </p>
-              {voucher ? (
-                <p>
-                  {text("voucherTicket")}:{" "}
-                  <span className={`ticket ${voucher}`}>{voucher}</span>
-                </p>
-              ) : null}
-              <ul>
-                {selected.fee.breakdown.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              {selected.fee.max_stay_min != null ? (
-                <p>
-                  {text("maxStay")}: {selected.fee.max_stay_min} {text("minutes")}
-                </p>
-              ) : null}
-              {selected.fee.warnings.length > 0 ? (
-                <>
-                  <h3>{text("warnings")}</h3>
-                  <ul>
-                    {selected.fee.warnings.map((warning) => (
-                      <li key={warning}>{warning}</li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-              <h3>{text("howToPay")}</h3>
-              {selected.place.payment_methods?.includes("paper_voucher") ? (
-                <ol>
-                  {rules.street_payment.how_to_pay_steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              ) : (
-                <p>
-                  {(selected.place.payment_methods ?? [])
-                    .map((method) => {
-                      const key = payKey(method);
-                      return key ? text(key) : method;
-                    })
-                    .join(", ") || text("unknown")}
-                </p>
-              )}
-              <p>{text("unverified")}: Handyparken billing details.</p>
-              <h3>{text("restrictions")}</h3>
-              <ul>
-                {selected.match.reasons.map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
-              <p>
-                {text("source")}:{" "}
-                {selected.place.source_url ? (
-                  <a href={selected.place.source_url}>{selected.place.source_url}</a>
-                ) : (
-                  text("noSource")
-                )}
-              </p>
-              {selected.fee.rules_used.map((rule) => (
-                <p key={rule.id}>
-                  <a href={rule.source_url}>{rule.source_url}</a>
-                </p>
-              ))}
-              <p>
-                {text("rulesAsOf")} {rules.last_verified}
-              </p>
-            </div>
-          ) : (
-            <>
-              <h2>{text("resultsTitle")}</h2>
-              <p>{text("walkEstimate")}</p>
-              {results.length === 0 ? <p>{text("emptyResults")}</p> : null}
-              {results.map((result, index) => (
-                <article
-                  key={result.place.id}
-                  className={`result-card${selectedId === result.place.id ? " selected" : ""}`}
-                >
-                  <button
-                    type="button"
-                    className="ghost"
-                    onClick={() => setSelectedId(result.place.id)}
-                  >
-                    {index + 1}. {result.place.name}
-                  </button>
-                  <p>{text(typeKey(result.place.type))} · DEMO DATA</p>
-                  <p className={`fit fit-${result.match.status}`}>
-                    <span aria-hidden="true">
-                      {result.match.status === "fits"
-                        ? "✓"
-                        : result.match.status === "does_not_fit"
-                          ? "✕"
-                          : "?"}
-                    </span>
-                    {result.match.status === "fits"
-                      ? text("fits")
-                      : result.match.status === "does_not_fit"
-                        ? text("doesNotFit")
-                        : text("unknown")}
-                  </p>
-                  <p>{result.match.reasons[0]}</p>
-                  <p>
-                    {text("fee")}: {feeLabel(result)}
-                    {result.place.demo &&
-                    (result.place.tariff_type.startsWith("demo_") ||
-                      result.place.type === "park_and_ride")
-                      ? ` · ${text("demoPrice")}`
-                      : ""}
-                  </p>
-                  <p>
-                    {text("payment")}:{" "}
-                    {(result.place.payment_methods ?? [])
-                      .map((method) => {
-                        const key = payKey(method);
-                        return key ? text(key) : method;
-                      })
-                      .join(", ") || text("unknown")}
-                  </p>
-                  <p>
-                    {text("walking")}: {result.walk_min} {text("minutes")}
-                  </p>
-                  <details>
-                    <summary>{text("whyRank")}</summary>
-                    <ul>
-                      {result.why.map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                    </ul>
-                  </details>
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => {
-                      setSelectedId(result.place.id);
-                      setDetailId(result.place.id);
-                    }}
-                  >
-                    {text("details")}
-                  </button>
-                </article>
-              ))}
-            </>
-          )}
-        </section>
+          <ParkingMap
+            lang={lang}
+            theme={theme}
+            geodata={geodata}
+            selected={selected}
+            onMapSelect={setSelected}
+          />
+
+          <BottomSheet lang={lang} summaryLine={statusSummary} statusTone={result.status}>
+            {renderPanelBody('mobile')}
+          </BottomSheet>
+        </main>
       </div>
 
-      <footer className="footer">
-        <p>{text("footerSigns")}</p>
-        <p>{text("footerChange")}</p>
-        <p>{text("footerReport")}</p>
-      </footer>
+      <ReportModal
+        lang={lang}
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        lat={selected.lat}
+        lng={selected.lng}
+        locationLabel={selected.label}
+        arrivalVienna={arrivalInput}
+        durationMin={durationMin}
+        result={result}
+      />
     </div>
   );
 }

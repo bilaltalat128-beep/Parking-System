@@ -1,52 +1,24 @@
-# ParkNear Vienna (prototype)
+# ParkNear Vienna
 
-This is a beginner prototype. It helps a driver check demo parking places near Vienna landmarks.
+Mobile-first PWA helping visitors to Vienna answer:
+1. **Can I legally park here?** (Citywide short-term zones, shopping streets, resident-only bays, or unverified/outside zones)
+2. **What will it cost and for how long?** (2026 tariffs in `Europe/Vienna` time, public holidays, DST-safe)
+3. **How do I pay?** (Explaining that Vienna has no street parking meters)
+4. **Where is the nearest garage or Park & Ride?**
 
-The map and list use **DEMO DATA**. Street-zone times and voucher prices come from the sources in `data/rules.json`.
-
-## What you need
-
-- Node.js
-- npm
-
-## Install
+## Commands
 
 ```bash
 npm install
+npm test              # Run Vitest rules, fee, and WFS geospatial tests
+npm run dev           # Start local Vite dev server
+npm run build         # Type-check and build production bundle into dist/
+npm run fetch:geodata # Re-download Vienna OGD WFS layers into data/wfs/
+npm run prepare:geodata # Compact WFS GeoJSON into public/data/wfs/
 ```
 
-## Run the app
+## Data & Correctness
 
-```bash
-npm run dev
-```
-
-Open the local address shown in the terminal (usually `http://localhost:5173`).
-
-## Run the tests
-
-```bash
-npm test
-```
-
-All tests must pass.
-
-## Project folders
-
-- `data/` — places, rules, ranking weights, landmarks, vehicle presets
-- `src/fee/` — fee calculation
-- `src/matching/` — vehicle matching and ranking
-- `src/i18n/` — English and German UI text
-- `tests/` — unit tests
-
-## Important limits
-
-- Demo places are fictional and labelled **DEMO DATA**.
-- A missing size limit is **unknown**. Unknown never means that a vehicle fits.
-- Public holidays are **not** applied. The holiday list is marked `[VERIFY]`.
-- Motorcycle and electric street fees, disabled-permit fees, voucher combinations, Handyparken billing, and Park and Ride prices are marked `[VERIFY]`.
-- Street signs are legally decisive. Rules may change.
-
-## Map
-
-The map uses MapLibre GL and OpenStreetMap tiles. If the tiles cannot load, the app falls back to the list.
+- All rules, tariffs, and verification metadata live in [`data/rules.json`](data/rules.json) and are validated with Zod (`src/rules/schema.ts`).
+- Geodata is pre-downloaded at build time from Vienna Open Government Data (`data.wien.gv.at`, CC BY 4.0) — no live calls to city servers from the browser.
+- Street signs on site are always legally decisive. Any unverified item is marked `[VERIFY]` and never presented as guaranteed fact.

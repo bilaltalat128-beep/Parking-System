@@ -1,0 +1,27 @@
+name: Monthly Parking Rule Verification Reminder
+
+on:
+  schedule:
+    # Run on the 1st of every month at 08:00 UTC
+    - cron: '0 8 1 * *'
+  workflow_dispatch:
+
+jobs:
+  verify-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Verification reminder
+        run: |
+          echo "Monthly reminder: re-verify data/rules.json against:"
+          echo "  - https://www.wien.gv.at/verkehr/parken/kurzparkzonen/gebuehren/"
+          echo "  - https://www.wien.info/de/reiseinfos/anreise/parken-354916"
+          echo "  - https://data.wien.gv.at/daten/geo?service=WFS&version=1.1.0&request=GetCapabilities"
+          echo "Update last_verified in data/rules.json and refresh WFS data if needed (npm run fetch:geodata && npm run prepare:geodata)."

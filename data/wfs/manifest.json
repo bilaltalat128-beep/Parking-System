@@ -1,0 +1,175 @@
+{
+  "fetchedAt": "2026-12-10T08:49:48.373Z",
+  "source": "https://data.wien.gv.at/daten/geo",
+  "attribution": "Datenquelle: Stadt Wien – data.wien.gv.at",
+  "discoveredParkingLayers": [
+    {
+      "name": "ogdwien:PARKENANRAINEROGD",
+      "title": "Anrainerparkplätze",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:BEHINDERTENPARKPLATZOGD",
+      "title": "Behindertenparkplatz",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:BIOSPHPARKFOGD",
+      "title": "Biosphärenpark",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:BUSPARKPLATZOGD",
+      "title": "Busparkplatz",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:ESCOOTPARKVERBOGD",
+      "title": "E-Scooter Parkverbot",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:GARAGENOGD",
+      "title": "Garagen (inkl. Park and Ride)",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:KURZPARKZONEOGD",
+      "title": "Kurzparkzone (Fläche)",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:KURZPARKSTREIFENOGD",
+      "title": "Kurzparkzone (Linie)",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENBERECHTOGD",
+      "title": "Kurzparkzonen-Berechtigungszone",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENGELTUNGOGD",
+      "title": "Kurzparkzonen-Geltungsbereich",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:MOTORRADABSTELLPLATZOGD",
+      "title": "Motorradabstellplatz",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:NATIONALPARKOGD_B",
+      "title": "Nationalpark",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKINFOOGD",
+      "title": "Park",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKLETSOGD",
+      "title": "Parklets",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENAUTOMATOGD",
+      "title": "Parkschein-Automat",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENVERKAUFOGD",
+      "title": "Parkschein-Geschäftsstelle",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:STELLPLATZVERPFLOGD",
+      "title": "Stellplatzverpflichtung",
+      "abstract": ""
+    }
+  ],
+  "layers": {
+    "ogdwien:KURZPARKZONEOGD": {
+      "file": "kurzparkzonen.geojson",
+      "featureCount": 81,
+      "sampleProperties": {
+        "BEZIRK": 8,
+        "BEZIRK2": null,
+        "WEBLINK1": null,
+        "ZEITRAUM": "Mo.-Fr. (werkt.) v. 9-22 Uhr",
+        "DAUER": "2 h",
+        "WEBLINK2": "http://www.wien.gv.at/verkehr/parken/kurzparkzonen/index.html",
+        "GUELTIG_VON": "2007-09-02Z",
+        "SE_SDO_ROWID": 45139,
+        "SE_ANNO_CAD_DATA": null
+      }
+    },
+    "ogdwien:KURZPARKSTREIFENOGD": {
+      "file": "kurzparkstreifen.geojson",
+      "featureCount": 800,
+      "sampleProperties": {
+        "BEZIRK": 16,
+        "STRNAM": "Ottakringer Straße",
+        "GELTUNGSBEREICH": "57 ",
+        "ZEITRAUM": "Mo.-Fr. (w.) v. 8-18h, Sa. (w.) v. 8-12h",
+        "DAUER": "1,5 h",
+        "SE_SDO_ROWID": 5915374,
+        "SE_ANNO_CAD_DATA": null,
+        "GUELTIG_VON": "2013-05-09Z"
+      }
+    },
+    "ogdwien:GARAGENOGD": {
+      "file": "garagen.geojson",
+      "featureCount": 373,
+      "sampleProperties": {
+        "OBJECTID": 1017069,
+        "GARAGE_ID": "3553",
+        "BETREIBER": "Flughafen Wien AG",
+        "BEZEICHNUNG": "Flughafen Wien - Stromtankstelle beim Parkplatz C an der B9",
+        "PLZ": 1300,
+        "ORT": "Schwechat",
+        "ADRESSE": "Anlieferstraße - Kreuzung mit Landesstraße B9",
+        "WEBLINK_BETR_DE": "http://www.viennaairport.com/parken",
+        "WEBLINK_BETR_EN": "http://www.viennaairport.com/parking",
+        "WEBLINK_WK_DE": "http://www.parken.at/garage/3553/",
+        "WEBLINK_WK_EN": "http://www.parken.at/en/garage/3553/",
+        "LONGITUDE": 16.5653561493348,
+        "LATITUDE": 48.1260511825881,
+        "PARK_AND_RIDE": "N",
+        "BEHINDERTENPARKPL": "N",
+        "SE_ANNO_CAD_DATA": null
+      }
+    },
+    "ogdwien:PARKENANRAINEROGD": {
+      "file": "parkenanrainerogd.geojson",
+      "featureCount": 1360,
+      "sampleProperties": {
+        "OBJECTID": 4672537,
+        "ADRESSE": "9, Mariannengasse 2 bis 4-6",
+        "AUSNAHME_TXT": "Anwohnerparken 9. Bezirk lt. Amtsblatt Wien 41/2018",
+        "STELLPL_ANZ": 12,
+        "WEITERE_INF": "http://www.wien.gv.at/verkehr/parken/kurzparkzonen/anrainerparken/index.html",
+        "SE_ANNO_CAD_DATA": null
+      }
+    },
+    "ogdwien:BEHINDERTENPARKPLATZOGD": {
+      "file": "behindertenparkplatzogd.geojson",
+      "featureCount": 3887,
+      "sampleProperties": {
+        "STRNAM": "Simonygasse",
+        "ZEITRAUM": null,
+        "STELLPL_ANZ": 1,
+        "BESCHREIBUNG": null,
+        "WEBLINK2": "http://www.wien.gv.at/verkehr/parken/behindertenparkplaetze/",
+        "BEZIRK": 18,
+        "SE_SDO_ROWID": 16132381,
+        "SE_ANNO_CAD_DATA": null,
+        "KATEGORIE": 3,
+        "KATEGORIE_TXT": "Privat mit Kennzeichen",
+        "ONR_VON": "2A",
+        "ONR_BIS": null
+      }
+    }
+  }
+}

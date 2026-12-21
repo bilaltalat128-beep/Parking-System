@@ -1,0 +1,90 @@
+{
+  "fetchedAt": "2026-12-10T08:49:48.368Z",
+  "layers": [
+    {
+      "name": "ogdwien:PARKENANRAINEROGD",
+      "title": "Anrainerparkplätze",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:BEHINDERTENPARKPLATZOGD",
+      "title": "Behindertenparkplatz",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:BIOSPHPARKFOGD",
+      "title": "Biosphärenpark",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:BUSPARKPLATZOGD",
+      "title": "Busparkplatz",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:ESCOOTPARKVERBOGD",
+      "title": "E-Scooter Parkverbot",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:GARAGENOGD",
+      "title": "Garagen (inkl. Park and Ride)",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:KURZPARKZONEOGD",
+      "title": "Kurzparkzone (Fläche)",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:KURZPARKSTREIFENOGD",
+      "title": "Kurzparkzone (Linie)",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENBERECHTOGD",
+      "title": "Kurzparkzonen-Berechtigungszone",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENGELTUNGOGD",
+      "title": "Kurzparkzonen-Geltungsbereich",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:MOTORRADABSTELLPLATZOGD",
+      "title": "Motorradabstellplatz",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:NATIONALPARKOGD_B",
+      "title": "Nationalpark",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKINFOOGD",
+      "title": "Park",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKLETSOGD",
+      "title": "Parklets",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENAUTOMATOGD",
+      "title": "Parkschein-Automat",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:PARKENVERKAUFOGD",
+      "title": "Parkschein-Geschäftsstelle",
+      "abstract": ""
+    },
+    {
+      "name": "ogdwien:STELLPLATZVERPFLOGD",
+      "title": "Stellplatzverpflichtung",
+      "abstract": ""
+    }
+  ]
+}
