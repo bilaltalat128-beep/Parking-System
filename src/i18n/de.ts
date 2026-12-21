@@ -53,6 +53,7 @@ export const de: Record<MessageKey, string> = {
   search: "Parkplätze zeigen",
   resultsTitle: "Ergebnisse",
   mapTitle: "Karte",
+  mapLegendTitle: "Zonenfarbe zur gewählten Zeit",
   tilesFailed: "Kartenkacheln konnten nicht geladen werden. Es wird nur die Liste gezeigt.",
   fits: "Passt",
   doesNotFit: "Passt nicht",

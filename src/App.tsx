@@ -1043,6 +1043,16 @@ export function App() {
                 results={mapResults}
                 selectedId={selectedId}
                 theme={theme}
+                arrival={new Date(arrival)}
+                vehicle={vehicle}
+                rules={rules}
+                legend={{
+                  title: text("mapLegendTitle"),
+                  free: text("filterFree"),
+                  paid: text("filterPaid"),
+                  forbidden: text("filterForbidden"),
+                  unknown: text("unknown"),
+                }}
                 onSelect={setSelectedId}
                 onTilesFailed={() => setTilesFailed(true)}
                 onTilesLoaded={() => setTilesFailed(false)}

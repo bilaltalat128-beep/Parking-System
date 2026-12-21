@@ -50,6 +50,7 @@ export const en = {
   search: "Show parking",
   resultsTitle: "Results",
   mapTitle: "Map",
+  mapLegendTitle: "Zone colour at the chosen time",
   tilesFailed: "Map tiles could not load. Showing the list only.",
   fits: "Fits",
   doesNotFit: "Does not fit",

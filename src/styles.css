@@ -179,10 +179,63 @@ a {
 }
 
 .map-wrap,
+.map-stage,
 .map-canvas,
 .map-fallback {
   width: 100%;
   height: 100%;
+}
+
+.map-stage {
+  position: relative;
+}
+
+.map-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-ticket);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.map-legend .swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.2);
+}
+
+.map-legend .swatch.free {
+  background: #15803d;
+}
+
+.map-legend .swatch.paid {
+  background: #1f5fbf;
+}
+
+.map-legend .swatch.forbidden {
+  background: #c81e1e;
+}
+
+.map-legend .swatch.unknown {
+  background: #64748b;
 }
 
 .map-fallback {

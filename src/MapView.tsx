@@ -3,15 +3,32 @@ import {
   Map,
   Marker,
   NavigationControl,
+  type GeoJSONSource,
   type StyleSpecification,
 } from "maplibre-gl";
-import type { RankedResult, ThemeMode } from "./types.ts";
+import type { FeeVehicle } from "./fee/index.ts";
+import {
+  ZONE_FILL_COLOUR_EXPRESSION,
+  paintResidentCollection,
+  paintStreetCollection,
+} from "./map/zoneColour.ts";
+import type { RankedResult, RulesData, ThemeMode } from "./types.ts";
 
 type MapViewProps = {
   origin: { lat: number; lng: number };
   results: RankedResult[];
   selectedId: string | null;
   theme: ThemeMode;
+  arrival: Date;
+  vehicle: FeeVehicle;
+  rules: RulesData;
+  legend: {
+    title: string;
+    free: string;
+    paid: string;
+    forbidden: string;
+    unknown: string;
+  };
   onSelect: (id: string) => void;
   onTilesFailed: () => void;
   onTilesLoaded: () => void;
@@ -30,6 +47,15 @@ const OSM_STYLE: StyleSpecification = {
   layers: [{ id: "basemap-tiles", type: "raster", source: "osm" }],
 };
 
+type OverlayCollection = {
+  type: string;
+  features: {
+    type: string;
+    properties: Record<string, unknown> | null;
+    geometry: unknown;
+  }[];
+};
+
 function applyBasemapPaint(map: Map, theme: ThemeMode) {
   if (!map.getLayer("basemap-tiles")) return;
   if (theme === "dark") {
@@ -45,11 +71,23 @@ function applyBasemapPaint(map: Map, theme: ThemeMode) {
   }
 }
 
+async function loadCollection(url: string): Promise<OverlayCollection> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to load ${url}`);
+  }
+  return (await response.json()) as OverlayCollection;
+}
+
 export function MapView({
   origin,
   results,
   selectedId,
   theme,
+  arrival,
+  vehicle,
+  rules,
+  legend,
   onSelect,
   onTilesFailed,
   onTilesLoaded,
@@ -61,10 +99,34 @@ export function MapView({
   const onTilesFailedRef = useRef(onTilesFailed);
   const onTilesLoadedRef = useRef(onTilesLoaded);
   const themeRef = useRef(theme);
+  const paintRef = useRef({ arrival, vehicle, rules });
+  const zonesRef = useRef<OverlayCollection | null>(null);
+  const kerbsRef = useRef<OverlayCollection | null>(null);
+  const residentRef = useRef<OverlayCollection | null>(null);
   onSelectRef.current = onSelect;
   onTilesFailedRef.current = onTilesFailed;
   onTilesLoadedRef.current = onTilesLoaded;
   themeRef.current = theme;
+  paintRef.current = { arrival, vehicle, rules };
+
+  function applyZonePaint(map: Map) {
+    const { arrival: when, vehicle: who, rules: data } = paintRef.current;
+    const zones = zonesRef.current;
+    const kerbs = kerbsRef.current;
+    const resident = residentRef.current;
+    const zoneSource = map.getSource("zones") as GeoJSONSource | undefined;
+    const kerbSource = map.getSource("kerbs") as GeoJSONSource | undefined;
+    const residentSource = map.getSource("resident") as GeoJSONSource | undefined;
+    if (zones && zoneSource) {
+      zoneSource.setData(paintStreetCollection(zones, when, data, who));
+    }
+    if (kerbs && kerbSource) {
+      kerbSource.setData(paintStreetCollection(kerbs, when, data, who));
+    }
+    if (resident && residentSource) {
+      residentSource.setData(paintResidentCollection(resident));
+    }
+  }
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -76,6 +138,7 @@ export function MapView({
     });
     map.addControl(new NavigationControl({ showCompass: false }));
     let loaded = false;
+    let cancelled = false;
     const failTimer = window.setTimeout(() => {
       if (!loaded) onTilesFailedRef.current();
     }, 8000);
@@ -90,24 +153,28 @@ export function MapView({
         type: "fill" | "line" | "circle";
         color: string;
         minzoom?: number;
+        timed?: boolean;
       }[] = [
         {
           id: "zones",
           url: "/data/wfs/kurzparkzonen.geojson",
           type: "fill",
-          color: "#1F5FBF",
+          color: "#64748B",
+          timed: true,
         },
         {
           id: "kerbs",
           url: "/data/wfs/kurzparkstreifen.geojson",
           type: "line",
-          color: "#D97706",
+          color: "#64748B",
+          timed: true,
         },
         {
           id: "resident",
           url: "/data/wfs/anrainer.geojson",
           type: "line",
           color: "#C81E1E",
+          timed: true,
         },
         {
           id: "disabled",
@@ -124,37 +191,79 @@ export function MapView({
           minzoom: 15,
         },
       ];
-      for (const overlay of overlays) {
-        map.addSource(overlay.id, { type: "geojson", data: overlay.url });
-        if (overlay.type === "fill") {
-          map.addLayer({
-            id: overlay.id,
-            type: "fill",
-            source: overlay.id,
-            paint: { "fill-color": overlay.color, "fill-opacity": 0.14 },
+
+      void (async () => {
+        for (const overlay of overlays) {
+          if (cancelled) return;
+          let data: string | OverlayCollection = overlay.url;
+          if (overlay.timed) {
+            try {
+              const collection = await loadCollection(overlay.url);
+              if (overlay.id === "zones") zonesRef.current = collection;
+              if (overlay.id === "kerbs") kerbsRef.current = collection;
+              if (overlay.id === "resident") residentRef.current = collection;
+              data =
+                overlay.id === "resident"
+                  ? paintResidentCollection(collection)
+                  : paintStreetCollection(
+                      collection,
+                      paintRef.current.arrival,
+                      paintRef.current.rules,
+                      paintRef.current.vehicle,
+                    );
+            } catch {
+              data = overlay.url;
+            }
+          }
+          if (cancelled) return;
+          if (map.getSource(overlay.id)) continue;
+          map.addSource(overlay.id, {
+            type: "geojson",
+            data: data as OverlayCollection,
           });
-        } else if (overlay.type === "line") {
-          map.addLayer({
-            id: overlay.id,
-            type: "line",
-            source: overlay.id,
-            paint: { "line-color": overlay.color, "line-width": 3 },
-          });
-        } else {
-          map.addLayer({
-            id: overlay.id,
-            type: "circle",
-            source: overlay.id,
-            minzoom: overlay.minzoom,
-            paint: {
-              "circle-color": overlay.color,
-              "circle-radius": 4.5,
-              "circle-stroke-width": 1.5,
-              "circle-stroke-color": "#FFFFFF",
-            },
-          });
+          if (overlay.type === "fill") {
+            map.addLayer({
+              id: overlay.id,
+              type: "fill",
+              source: overlay.id,
+              paint: {
+                "fill-color": overlay.timed
+                  ? ([...ZONE_FILL_COLOUR_EXPRESSION] as never)
+                  : overlay.color,
+                "fill-opacity": 0.32,
+              },
+            });
+          } else if (overlay.type === "line") {
+            map.addLayer({
+              id: overlay.id,
+              type: "line",
+              source: overlay.id,
+              paint: {
+                "line-color": overlay.timed
+                  ? overlay.id === "resident"
+                    ? "#C81E1E"
+                    : ([...ZONE_FILL_COLOUR_EXPRESSION] as never)
+                  : overlay.color,
+                "line-width": 3,
+              },
+            });
+          } else {
+            map.addLayer({
+              id: overlay.id,
+              type: "circle",
+              source: overlay.id,
+              minzoom: overlay.minzoom,
+              paint: {
+                "circle-color": overlay.color,
+                "circle-radius": 4.5,
+                "circle-stroke-width": 1.5,
+                "circle-stroke-color": "#FFFFFF",
+              },
+            });
+          }
         }
-      }
+        if (!cancelled) applyZonePaint(map);
+      })();
     });
     map.on("error", () => {
       if (!loaded) onTilesFailedRef.current();
@@ -164,10 +273,14 @@ export function MapView({
     observer.observe(containerRef.current);
     mapRef.current = map;
     return () => {
+      cancelled = true;
       window.clearTimeout(failTimer);
       observer.disconnect();
       map.remove();
       mapRef.current = null;
+      zonesRef.current = null;
+      kerbsRef.current = null;
+      residentRef.current = null;
     };
   }, [origin.lat, origin.lng]);
 
@@ -186,6 +299,14 @@ export function MapView({
     if (!map) return;
     map.easeTo({ center: [origin.lng, origin.lat], duration: 400 });
   }, [origin.lat, origin.lng]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.getSource("zones") || map.getSource("kerbs")) {
+      applyZonePaint(map);
+    }
+  }, [arrival, vehicle, rules]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -211,5 +332,27 @@ export function MapView({
     });
   }, [results, selectedId]);
 
-  return <div ref={containerRef} className="map-canvas" role="img" />;
+  return (
+    <div className="map-stage">
+      <div ref={containerRef} className="map-canvas" role="img" />
+      <ul className="map-legend" aria-label={legend.title}>
+        <li>
+          <span className="swatch free" aria-hidden="true" />
+          {legend.free}
+        </li>
+        <li>
+          <span className="swatch paid" aria-hidden="true" />
+          {legend.paid}
+        </li>
+        <li>
+          <span className="swatch forbidden" aria-hidden="true" />
+          {legend.forbidden}
+        </li>
+        <li>
+          <span className="swatch unknown" aria-hidden="true" />
+          {legend.unknown}
+        </li>
+      </ul>
+    </div>
+  );
 }
