@@ -3,6 +3,7 @@ export type Powertrain = "petrol_diesel" | "hybrid" | "electric";
 export type FitStatus = "fits" | "does_not_fit" | "unknown";
 export type FeeStatus = "free" | "paid" | "forbidden" | "unknown";
 export type Language = "en" | "de";
+export type ThemeMode = "light" | "dark";
 
 export type VehicleProfile = {
   class: VehicleClass;

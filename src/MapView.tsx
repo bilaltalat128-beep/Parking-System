@@ -5,12 +5,13 @@ import {
   NavigationControl,
   type StyleSpecification,
 } from "maplibre-gl";
-import type { RankedResult } from "./types.ts";
+import type { RankedResult, ThemeMode } from "./types.ts";
 
 type MapViewProps = {
   origin: { lat: number; lng: number };
   results: RankedResult[];
   selectedId: string | null;
+  theme: ThemeMode;
   onSelect: (id: string) => void;
   onTilesFailed: () => void;
   onTilesLoaded: () => void;
@@ -26,13 +27,29 @@ const OSM_STYLE: StyleSpecification = {
       attribution: "© OpenStreetMap contributors",
     },
   },
-  layers: [{ id: "osm", type: "raster", source: "osm" }],
+  layers: [{ id: "basemap-tiles", type: "raster", source: "osm" }],
 };
+
+function applyBasemapPaint(map: Map, theme: ThemeMode) {
+  if (!map.getLayer("basemap-tiles")) return;
+  if (theme === "dark") {
+    map.setPaintProperty("basemap-tiles", "raster-saturation", -0.82);
+    map.setPaintProperty("basemap-tiles", "raster-brightness-min", 0);
+    map.setPaintProperty("basemap-tiles", "raster-brightness-max", 0.36);
+    map.setPaintProperty("basemap-tiles", "raster-contrast", 0.15);
+  } else {
+    map.setPaintProperty("basemap-tiles", "raster-saturation", -0.75);
+    map.setPaintProperty("basemap-tiles", "raster-brightness-min", 0.06);
+    map.setPaintProperty("basemap-tiles", "raster-brightness-max", 1);
+    map.setPaintProperty("basemap-tiles", "raster-contrast", -0.15);
+  }
+}
 
 export function MapView({
   origin,
   results,
   selectedId,
+  theme,
   onSelect,
   onTilesFailed,
   onTilesLoaded,
@@ -40,10 +57,14 @@ export function MapView({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
   const markersRef = useRef<Marker[]>([]);
+  const onSelectRef = useRef(onSelect);
   const onTilesFailedRef = useRef(onTilesFailed);
   const onTilesLoadedRef = useRef(onTilesLoaded);
+  const themeRef = useRef(theme);
+  onSelectRef.current = onSelect;
   onTilesFailedRef.current = onTilesFailed;
   onTilesLoadedRef.current = onTilesLoaded;
+  themeRef.current = theme;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -61,42 +82,46 @@ export function MapView({
     map.on("load", () => {
       loaded = true;
       window.clearTimeout(failTimer);
+      applyBasemapPaint(map, themeRef.current);
       onTilesLoadedRef.current();
       const overlays: {
         id: string;
         url: string;
         type: "fill" | "line" | "circle";
         color: string;
+        minzoom?: number;
       }[] = [
         {
           id: "zones",
           url: "/data/wfs/kurzparkzonen.geojson",
           type: "fill",
-          color: "#7aa2c8",
+          color: "#1F5FBF",
         },
         {
           id: "kerbs",
           url: "/data/wfs/kurzparkstreifen.geojson",
           type: "line",
-          color: "#1f4b3a",
+          color: "#D97706",
         },
         {
           id: "resident",
           url: "/data/wfs/anrainer.geojson",
           type: "line",
-          color: "#8a1c1c",
+          color: "#C81E1E",
         },
         {
           id: "disabled",
           url: "/data/wfs/behindertenparkplatz.geojson",
           type: "circle",
-          color: "#1d4e89",
+          color: "#1F5FBF",
+          minzoom: 15,
         },
         {
           id: "garages",
           url: "/data/wfs/garagen.geojson",
           type: "circle",
-          color: "#6a4b00",
+          color: "#334155",
+          minzoom: 15,
         },
       ];
       for (const overlay of overlays) {
@@ -106,7 +131,7 @@ export function MapView({
             id: overlay.id,
             type: "fill",
             source: overlay.id,
-            paint: { "fill-color": overlay.color, "fill-opacity": 0.18 },
+            paint: { "fill-color": overlay.color, "fill-opacity": 0.14 },
           });
         } else if (overlay.type === "line") {
           map.addLayer({
@@ -120,11 +145,12 @@ export function MapView({
             id: overlay.id,
             type: "circle",
             source: overlay.id,
+            minzoom: overlay.minzoom,
             paint: {
               "circle-color": overlay.color,
-              "circle-radius": 4,
-              "circle-stroke-width": 1,
-              "circle-stroke-color": "#111",
+              "circle-radius": 4.5,
+              "circle-stroke-width": 1.5,
+              "circle-stroke-color": "#FFFFFF",
             },
           });
         }
@@ -133,13 +159,27 @@ export function MapView({
     map.on("error", () => {
       if (!loaded) onTilesFailedRef.current();
     });
+    const resize = () => map.resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(containerRef.current);
     mapRef.current = map;
     return () => {
       window.clearTimeout(failTimer);
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
     };
   }, [origin.lat, origin.lng]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.isStyleLoaded()) {
+      applyBasemapPaint(map, theme);
+    } else {
+      map.once("load", () => applyBasemapPaint(map, theme));
+    }
+  }, [theme]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -164,12 +204,12 @@ export function MapView({
             ? "✕"
             : "?";
       el.setAttribute("aria-label", result.place.name);
-      el.addEventListener("click", () => onSelect(result.place.id));
+      el.addEventListener("click", () => onSelectRef.current(result.place.id));
       return new Marker({ element: el })
         .setLngLat([result.place.lng, result.place.lat])
         .addTo(map);
     });
-  }, [onSelect, results, selectedId]);
+  }, [results, selectedId]);
 
   return <div ref={containerRef} className="map-canvas" role="img" />;
 }

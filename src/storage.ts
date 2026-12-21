@@ -1,7 +1,8 @@
-import type { Language, VehicleProfile } from "./types.ts";
+import type { Language, ThemeMode, VehicleProfile } from "./types.ts";
 
 const VEHICLE_KEY = "parknear.vehicle";
 const LANGUAGE_KEY = "parknear.language";
+const THEME_KEY = "parknear.theme";
 
 export const defaultVehicle: VehicleProfile = {
   class: "car",
@@ -36,4 +37,20 @@ export function loadLanguage(): Language {
 
 export function saveLanguage(language: Language): void {
   localStorage.setItem(LANGUAGE_KEY, language);
+}
+
+export function loadTheme(): ThemeMode {
+  const value = localStorage.getItem(THEME_KEY);
+  if (value === "dark" || value === "light") return value;
+  if (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches
+  ) {
+    return "dark";
+  }
+  return "light";
+}
+
+export function saveTheme(theme: ThemeMode): void {
+  localStorage.setItem(THEME_KEY, theme);
 }

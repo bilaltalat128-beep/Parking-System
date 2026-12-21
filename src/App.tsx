@@ -14,11 +14,14 @@ import {
 } from "./geodata/load.ts";
 import { t, type MessageKey } from "./i18n/index.ts";
 import { MapView } from "./MapView.tsx";
+import { markersForMap } from "./map/markers.ts";
 import { distanceMetres, rankPlaces } from "./matching/index.ts";
 import {
   loadLanguage,
+  loadTheme,
   loadVehicle,
   saveLanguage,
+  saveTheme,
   saveVehicle,
 } from "./storage.ts";
 import type {
@@ -28,6 +31,7 @@ import type {
   RankedResult,
   RankingConfig,
   RulesData,
+  ThemeMode,
   VehicleClass,
   VehicleProfile,
 } from "./types.ts";
@@ -74,6 +78,7 @@ function voucherColour(minutes: number, fee: number | null): string | null {
 
 export function App() {
   const [language, setLanguage] = useState<Language>(loadLanguage);
+  const [theme, setTheme] = useState<ThemeMode>(loadTheme);
   const [vehicle, setVehicle] = useState<VehicleProfile>(loadVehicle);
   const [landmarkId, setLandmarkId] = useState(landmarks[0]?.id ?? "stephansplatz");
   const [origin, setOrigin] = useState({
@@ -103,6 +108,11 @@ export function App() {
 
   const connectors = useMemo(() => ["type2", "ccs"], []);
   const visibleResults = filterByFeeStatus(results, feeFilter);
+  const mapResults = markersForMap(visibleResults, selectedId, results);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,6 +145,12 @@ export function App() {
   function changeLanguage(next: Language) {
     setLanguage(next);
     saveLanguage(next);
+  }
+
+  function toggleTheme() {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    saveTheme(next);
   }
 
   function applyPreset(id: string) {
@@ -271,31 +287,46 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div>
-          <h1>{text("appName")}</h1>
-          <p className="banner">{text("demoBanner")}</p>
+      <header className="header-bar">
+        <div className="header-brand">
+          <span className="brand-mark" aria-hidden="true">
+            P
+          </span>
+          <h1 className="brand-name">{text("appName")}</h1>
         </div>
-        <div className="lang" role="group" aria-label={text("language")}>
+        <div className="header-controls">
           <button
             type="button"
-            className={language === "en" ? "active" : ""}
-            onClick={() => changeLanguage("en")}
+            className="header-icon-btn"
+            onClick={toggleTheme}
+            aria-label={text("switchTheme")}
+            title={theme === "light" ? text("themeDark") : text("themeLight")}
           >
-            EN
+            {theme === "light" ? "☾" : "☀"}
           </button>
-          <button
-            type="button"
-            className={language === "de" ? "active" : ""}
-            onClick={() => changeLanguage("de")}
-          >
-            DE
-          </button>
+          <div className="lang-switch" role="group" aria-label={text("language")}>
+            <button
+              type="button"
+              className={language === "en" ? "active" : ""}
+              onClick={() => changeLanguage("en")}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              className={language === "de" ? "active" : ""}
+              onClick={() => changeLanguage("de")}
+            >
+              DE
+            </button>
+          </div>
         </div>
       </header>
+      <p className="demo-banner">{text("demoBanner")}</p>
 
-      <div className="layout">
-        <aside className="panel">
+      <div className="workspace-layout">
+        <aside className="desktop-sidebar">
+        <div className="panel">
           <h2>{text("vehicleTitle")}</h2>
           <p>{text("vehicleHint")}</p>
           <p>{text("presets")}</p>
@@ -511,22 +542,7 @@ export function App() {
           <p>{text("realDataNote")}</p>
           {mapDataMessage === "loading" ? <p>{text("loadingMapData")}</p> : null}
           {mapDataMessage === "error" ? <p>{text("mapDataError")}</p> : null}
-        </aside>
-
-        <section className="map-wrap" aria-label={text("mapTitle")}>
-          {tilesFailed ? (
-            <div className="map-fallback">{text("tilesFailed")}</div>
-          ) : (
-            <MapView
-              origin={origin}
-              results={visibleResults}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onTilesFailed={() => setTilesFailed(true)}
-              onTilesLoaded={() => setTilesFailed(false)}
-            />
-          )}
-        </section>
+        </div>
 
         <section className="sheet">
           {detailId && selected ? (
@@ -763,6 +779,25 @@ export function App() {
             </>
           )}
         </section>
+        </aside>
+
+        <main className="map-pane">
+          <section className="map-wrap" aria-label={text("mapTitle")}>
+            {tilesFailed ? (
+              <div className="map-fallback">{text("tilesFailed")}</div>
+            ) : (
+              <MapView
+                origin={origin}
+                results={mapResults}
+                selectedId={selectedId}
+                theme={theme}
+                onSelect={setSelectedId}
+                onTilesFailed={() => setTilesFailed(true)}
+                onTilesLoaded={() => setTilesFailed(false)}
+              />
+            )}
+          </section>
+        </main>
       </div>
 
       <footer className="footer">
