@@ -42,6 +42,9 @@ All tests must pass.
 ## Important limits
 
 - Demo places are fictional and labelled **DEMO DATA**.
+- Real map layers come from Vienna open geodata when `source_url` and `last_verified` are present. Missing prices, limits, or hours are shown as unknown.
+- Use the Free / Paid / Forbidden filter to search by fee status for the chosen arrival time and stay. Unknown is never shown as free.
+- Public holidays are **not** treated as free.
 - A missing size limit is **unknown**. Unknown never means that a vehicle fits.
 - Public holidays are **not** applied. The holiday list is marked `[VERIFY]`.
 - Motorcycle and electric street fees, disabled-permit fees, voucher combinations, Handyparken billing, and Park and Ride prices are marked `[VERIFY]`.

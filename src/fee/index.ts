@@ -338,8 +338,32 @@ export function calculatePlaceFee(
   const isResident =
     place.resident_only === true &&
     vehicle.residentDistrict != null &&
-    (place.resident_district == null ||
-      vehicle.residentDistrict === place.resident_district);
+    place.resident_district != null &&
+    vehicle.residentDistrict === place.resident_district;
+
+  if (place.resident_only === true && place.resident_district == null) {
+    if (vehicle.residentDistrict == null) {
+      return calculateFee({
+        arrival,
+        stayMinutes,
+        zoneId: "resident_only",
+        rules,
+        vehicle,
+        isResident: false,
+        place,
+      });
+    }
+    return {
+      status: "unknown",
+      fee_eur: null,
+      paid_from: null,
+      paid_until: null,
+      max_stay_min: null,
+      warnings: ["Resident district for this bay is unknown."],
+      rules_used: [],
+      breakdown: ["Fee unknown because the resident district is unknown."],
+    };
+  }
 
   if (place.resident_only === true && !isResident) {
     return calculateFee({

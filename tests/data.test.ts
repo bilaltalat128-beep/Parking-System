@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import mapLayers from "../data/map_layers.json";
 import placesFile from "../data/places.demo.json";
 import rules from "../data/rules.json";
 
@@ -56,6 +57,15 @@ describe("data files", () => {
       expect(place.name.startsWith("DEMO")).toBe(true);
       expect(place.source_url).toBeNull();
       expect(place.last_verified).toBeNull();
+    }
+  });
+
+  it("uses a real map layer only when source_url and last_verified are present", () => {
+    expect(mapLayers.source_url).toBe("https://data.wien.gv.at/daten/geo");
+    expect(mapLayers.last_verified).toBe("2026-12-10");
+    for (const layer of Object.values(mapLayers.layers)) {
+      expect(layer.source_url.length).toBeGreaterThan(0);
+      expect(layer.last_verified).toBe("2026-12-10");
     }
   });
 

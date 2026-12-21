@@ -105,10 +105,13 @@ export function matchVehicle(vehicle: VehicleProfile, place: Place): MatchResult
     reasons.push("Resident-only status is unknown.");
   } else if (place.resident_only) {
     const district = place.resident_district ?? null;
-    const isResident =
-      vehicle.residentDistrict != null &&
-      (district == null || vehicle.residentDistrict === district);
-    if (!isResident) {
+    if (vehicle.residentDistrict == null) {
+      failed = true;
+      reasons.push("This bay is resident-only and the vehicle is not a matching resident.");
+    } else if (district == null) {
+      unknown = true;
+      reasons.push("Resident district for this bay is unknown.");
+    } else if (vehicle.residentDistrict !== district) {
       failed = true;
       reasons.push("This bay is resident-only and the vehicle is not a matching resident.");
     }

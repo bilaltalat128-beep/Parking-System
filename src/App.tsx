@@ -1,12 +1,20 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import landmarksFile from "../data/landmarks.json";
 import placesFile from "../data/places.demo.json";
 import presetsFile from "../data/vehicle_presets.json";
 import rankingFile from "../data/ranking_config.json";
 import rulesFile from "../data/rules.json";
+import { filterByFeeStatus, type FeeFilter } from "./filter/index.ts";
+import {
+  loadJson,
+  nearbyPlaces,
+  zonePlaceAtOrigin,
+  type MapLayerCatalog,
+  type ZoneFeatureCollection,
+} from "./geodata/load.ts";
 import { t, type MessageKey } from "./i18n/index.ts";
 import { MapView } from "./MapView.tsx";
-import { rankPlaces } from "./matching/index.ts";
+import { distanceMetres, rankPlaces } from "./matching/index.ts";
 import {
   loadLanguage,
   loadVehicle,
@@ -41,6 +49,9 @@ function typeKey(type: string): MessageKey {
   if (type === "park_and_ride") return "typeParkRide";
   if (type === "resident_bay") return "typeResident";
   if (type === "ev_bay") return "typeEv";
+  if (type === "disabled_bay") return "typeDisabled";
+  if (type === "city_zone") return "typeZone";
+  if (type === "shopping_street_kerb") return "typeShopping";
   return "typeKerb";
 }
 
@@ -79,12 +90,41 @@ export function App() {
   const [tilesFailed, setTilesFailed] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const [stayError, setStayError] = useState("");
+  const [feeFilter, setFeeFilter] = useState<FeeFilter>("all");
+  const [realPlaces, setRealPlaces] = useState<Place[]>([]);
+  const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
+  const [catalog, setCatalog] = useState<MapLayerCatalog | null>(null);
+  const [mapDataMessage, setMapDataMessage] = useState("");
 
   const text = (key: MessageKey) => t(language, key);
   const stayMinutes = stayChoice === "custom" ? customStay : stayChoice;
   const selected = results.find((item) => item.place.id === (detailId ?? selectedId));
 
   const connectors = useMemo(() => ["type2", "ccs"], []);
+  const visibleResults = filterByFeeStatus(results, feeFilter);
+
+  useEffect(() => {
+    let cancelled = false;
+    setMapDataMessage("loading");
+    Promise.all([
+      loadJson<MapLayerCatalog>("/data/map_layers.json"),
+      loadJson<{ places: Place[] }>("/data/places.wfs.json"),
+      loadJson<ZoneFeatureCollection>("/data/wfs/kurzparkzonen.geojson"),
+    ])
+      .then(([nextCatalog, placesJson, zoneJson]) => {
+        if (cancelled) return;
+        setCatalog(nextCatalog);
+        setRealPlaces(placesJson.places);
+        setZones(zoneJson);
+        setMapDataMessage("");
+      })
+      .catch(() => {
+        if (!cancelled) setMapDataMessage("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function updateVehicle(next: VehicleProfile) {
     setVehicle(next);
@@ -138,14 +178,28 @@ export function App() {
     );
   }
 
-  function runSearch() {
+  function runSearch(nextFilter: FeeFilter = feeFilter) {
     if (!stayMinutes || stayMinutes < 1) {
       setStayError(text("customStayInvalid"));
       return;
     }
     setStayError("");
+    setFeeFilter(nextFilter);
+    const nearby = nearbyPlaces(
+      realPlaces,
+      origin,
+      ranking.max_walk_m_for_score,
+      distanceMetres,
+    );
+    const zonePlace =
+      zones && catalog ? zonePlaceAtOrigin(zones, origin, catalog) : null;
+    const searchPlaces = [
+      ...places,
+      ...nearby,
+      ...(zonePlace ? [zonePlace] : []),
+    ];
     const ranked = rankPlaces(
-      places,
+      searchPlaces,
       vehicle,
       origin,
       new Date(arrival),
@@ -154,7 +208,8 @@ export function App() {
       ranking,
     );
     setResults(ranked);
-    setSelectedId(ranked[0]?.place.id ?? null);
+    const visible = filterByFeeStatus(ranked, nextFilter);
+    setSelectedId(visible[0]?.place.id ?? ranked[0]?.place.id ?? null);
     setDetailId(null);
   }
 
@@ -395,11 +450,21 @@ export function App() {
             </label>
           ) : null}
           {stayError ? <p>{stayError}</p> : null}
-          <button type="button" className="primary" onClick={runSearch}>
+          <button type="button" className="primary" onClick={() => runSearch()}>
             {text("search")}
+          </button>{" "}
+          <button
+            type="button"
+            className="primary"
+            onClick={() => runSearch("free")}
+          >
+            {text("searchFree")}
           </button>
           <p>{text("unknownNeverFits")}</p>
           <p>{text("holidayNote")}</p>
+          <p>{text("realDataNote")}</p>
+          {mapDataMessage === "loading" ? <p>{text("loadingMapData")}</p> : null}
+          {mapDataMessage === "error" ? <p>{text("mapDataError")}</p> : null}
         </aside>
 
         <section className="map-wrap" aria-label={text("mapTitle")}>
@@ -408,7 +473,7 @@ export function App() {
           ) : (
             <MapView
               origin={origin}
-              results={results}
+              results={visibleResults}
               selectedId={selectedId}
               onSelect={setSelectedId}
               onTilesFailed={() => setTilesFailed(true)}
@@ -514,9 +579,30 @@ export function App() {
           ) : (
             <>
               <h2>{text("resultsTitle")}</h2>
+              <p>{text("filterLabel")}</p>
+              <div className="row stay-options">
+                {(["all", "free", "paid", "forbidden"] as FeeFilter[]).map(
+                  (value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={feeFilter === value ? "active" : ""}
+                      onClick={() => setFeeFilter(value)}
+                    >
+                      {value === "all"
+                        ? text("filterAll")
+                        : value === "free"
+                          ? text("filterFree")
+                          : value === "paid"
+                            ? text("filterPaid")
+                            : text("filterForbidden")}
+                    </button>
+                  ),
+                )}
+              </div>
               <p>{text("walkEstimate")}</p>
-              {results.length === 0 ? <p>{text("emptyResults")}</p> : null}
-              {results.map((result, index) => (
+              {visibleResults.length === 0 ? <p>{text("emptyResults")}</p> : null}
+              {visibleResults.map((result, index) => (
                 <article
                   key={result.place.id}
                   className={`result-card${selectedId === result.place.id ? " selected" : ""}`}
@@ -528,7 +614,10 @@ export function App() {
                   >
                     {index + 1}. {result.place.name}
                   </button>
-                  <p>{text(typeKey(result.place.type))} · DEMO DATA</p>
+                  <p>
+                    {text(typeKey(result.place.type))}
+                    {result.place.demo ? " · DEMO DATA" : ""}
+                  </p>
                   <p className={`fit fit-${result.match.status}`}>
                     <span aria-hidden="true">
                       {result.match.status === "fits"

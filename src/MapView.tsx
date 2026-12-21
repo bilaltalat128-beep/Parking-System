@@ -62,6 +62,73 @@ export function MapView({
       loaded = true;
       window.clearTimeout(failTimer);
       onTilesLoadedRef.current();
+      const overlays: {
+        id: string;
+        url: string;
+        type: "fill" | "line" | "circle";
+        color: string;
+      }[] = [
+        {
+          id: "zones",
+          url: "/data/wfs/kurzparkzonen.geojson",
+          type: "fill",
+          color: "#7aa2c8",
+        },
+        {
+          id: "kerbs",
+          url: "/data/wfs/kurzparkstreifen.geojson",
+          type: "line",
+          color: "#1f4b3a",
+        },
+        {
+          id: "resident",
+          url: "/data/wfs/anrainer.geojson",
+          type: "line",
+          color: "#8a1c1c",
+        },
+        {
+          id: "disabled",
+          url: "/data/wfs/behindertenparkplatz.geojson",
+          type: "circle",
+          color: "#1d4e89",
+        },
+        {
+          id: "garages",
+          url: "/data/wfs/garagen.geojson",
+          type: "circle",
+          color: "#6a4b00",
+        },
+      ];
+      for (const overlay of overlays) {
+        map.addSource(overlay.id, { type: "geojson", data: overlay.url });
+        if (overlay.type === "fill") {
+          map.addLayer({
+            id: overlay.id,
+            type: "fill",
+            source: overlay.id,
+            paint: { "fill-color": overlay.color, "fill-opacity": 0.18 },
+          });
+        } else if (overlay.type === "line") {
+          map.addLayer({
+            id: overlay.id,
+            type: "line",
+            source: overlay.id,
+            paint: { "line-color": overlay.color, "line-width": 3 },
+          });
+        } else {
+          map.addLayer({
+            id: overlay.id,
+            type: "circle",
+            source: overlay.id,
+            paint: {
+              "circle-color": overlay.color,
+              "circle-radius": 4,
+              "circle-stroke-width": 1,
+              "circle-stroke-color": "#111",
+            },
+          });
+        }
+      }
     });
     map.on("error", () => {
       if (!loaded) onTilesFailedRef.current();
