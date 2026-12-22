@@ -5,6 +5,7 @@ import presetsFile from "../data/vehicle_presets.json";
 import rankingFile from "../data/ranking_config.json";
 import rulesFile from "../data/rules.json";
 import { nextFreeTime } from "./fee/index.ts";
+import { formatFreeWindow, freeTimeWindows } from "./fee/freeWindows.ts";
 import { filterByFeeStatus, type FeeFilter } from "./filter/index.ts";
 import {
   loadJson,
@@ -335,6 +336,14 @@ export function App() {
       return `${text("freeFrom")} ${next.time}`;
     }
     return text("freeFromUnknown");
+  }
+
+  function freeWindowTexts(result: RankedResult): string[] {
+    const windows = freeTimeWindows(result.place, rules, vehicle);
+    if (windows.status === "unknown") {
+      return [text("freeWindowsUnknown")];
+    }
+    return windows.windows.map((window) => formatFreeWindow(window, language));
   }
 
   const nearbyGarages = useMemo(() => {
@@ -812,6 +821,11 @@ export function App() {
                 {freeFromText(selected) ? (
                   <span className="status-pill">{freeFromText(selected)}</span>
                 ) : null}
+                {freeWindowTexts(selected).map((label) => (
+                  <span className="status-pill" key={label}>
+                    {label}
+                  </span>
+                ))}
               </div>
               <h3>{text("feeBreakdown")}</h3>
               {voucher ? (
@@ -994,6 +1008,11 @@ export function App() {
                     {freeFromText(result) ? (
                       <span className="status-pill">{freeFromText(result)}</span>
                     ) : null}
+                    {freeWindowTexts(result).map((label) => (
+                      <span className="status-pill" key={label}>
+                        {label}
+                      </span>
+                    ))}
                   </div>
                   <p>{result.match.reasons[0]}</p>
                   <p>

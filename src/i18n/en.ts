@@ -87,6 +87,7 @@ export const en = {
   freeFrom: "Free from",
   freeNow: "Free now",
   freeFromUnknown: "Free time unknown",
+  freeWindowsUnknown: "Free windows unknown",
   filterLabel: "Show",
   realDataNote: "Real map layers: Datenquelle: Stadt Wien – data.wien.gv.at. Missing fields are shown as unknown.",
   typeZone: "Short-term zone",

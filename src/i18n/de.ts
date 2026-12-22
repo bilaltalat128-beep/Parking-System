@@ -90,6 +90,7 @@ export const de: Record<MessageKey, string> = {
   freeFrom: "Kostenlos ab",
   freeNow: "Jetzt kostenlos",
   freeFromUnknown: "Kostenlos-Zeit unbekannt",
+  freeWindowsUnknown: "Kostenlos-Zeiten unbekannt",
   filterLabel: "Anzeigen",
   realDataNote: "Echte Kartenebenen: Datenquelle: Stadt Wien – data.wien.gv.at. Fehlende Felder werden als unbekannt angezeigt.",
   typeZone: "Kurzparkzone",
