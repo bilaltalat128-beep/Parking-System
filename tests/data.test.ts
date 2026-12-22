@@ -62,10 +62,10 @@ describe("data files", () => {
 
   it("uses a real map layer only when source_url and last_verified are present", () => {
     expect(mapLayers.source_url).toBe("https://data.wien.gv.at/daten/geo");
-    expect(mapLayers.last_verified).toBe("2026-12-10");
+    expect(mapLayers.last_verified).toBe("2026-12-22");
     for (const layer of Object.values(mapLayers.layers)) {
-      expect(layer.source_url.length).toBeGreaterThan(0);
-      expect(layer.last_verified).toBe("2026-12-10");
+      expect(layer.source_url).toBe("https://data.wien.gv.at/daten/geo");
+      expect(layer.last_verified).toBe("2026-12-22");
     }
   });
 
