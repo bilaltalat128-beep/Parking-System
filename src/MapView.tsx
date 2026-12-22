@@ -29,7 +29,9 @@ type MapViewProps = {
     forbidden: string;
     unknown: string;
   };
+  pin: { lat: number; lng: number } | null;
   onSelect: (id: string) => void;
+  onPin: (point: { lat: number; lng: number }) => void;
   onTilesFailed: () => void;
   onTilesLoaded: () => void;
 };
@@ -88,14 +90,18 @@ export function MapView({
   vehicle,
   rules,
   legend,
+  pin,
   onSelect,
+  onPin,
   onTilesFailed,
   onTilesLoaded,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
   const markersRef = useRef<Marker[]>([]);
+  const pinMarkerRef = useRef<Marker | null>(null);
   const onSelectRef = useRef(onSelect);
+  const onPinRef = useRef(onPin);
   const onTilesFailedRef = useRef(onTilesFailed);
   const onTilesLoadedRef = useRef(onTilesLoaded);
   const themeRef = useRef(theme);
@@ -104,6 +110,7 @@ export function MapView({
   const kerbsRef = useRef<OverlayCollection | null>(null);
   const residentRef = useRef<OverlayCollection | null>(null);
   onSelectRef.current = onSelect;
+  onPinRef.current = onPin;
   onTilesFailedRef.current = onTilesFailed;
   onTilesLoadedRef.current = onTilesLoaded;
   themeRef.current = theme;
@@ -265,6 +272,13 @@ export function MapView({
         if (!cancelled) applyZonePaint(map);
       })();
     });
+    map.on("click", (event) => {
+      const target = event.originalEvent.target;
+      if (target instanceof Element && target.closest(".map-marker, .map-pin")) {
+        return;
+      }
+      onPinRef.current({ lat: event.lngLat.lat, lng: event.lngLat.lng });
+    });
     map.on("error", () => {
       if (!loaded) onTilesFailedRef.current();
     });
@@ -276,6 +290,8 @@ export function MapView({
       cancelled = true;
       window.clearTimeout(failTimer);
       observer.disconnect();
+      pinMarkerRef.current?.remove();
+      pinMarkerRef.current = null;
       map.remove();
       mapRef.current = null;
       zonesRef.current = null;
@@ -331,6 +347,20 @@ export function MapView({
         .addTo(map);
     });
   }, [results, selectedId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    pinMarkerRef.current?.remove();
+    pinMarkerRef.current = null;
+    if (!pin) return;
+    const el = document.createElement("div");
+    el.className = "map-pin";
+    el.setAttribute("aria-hidden", "true");
+    pinMarkerRef.current = new Marker({ element: el })
+      .setLngLat([pin.lng, pin.lat])
+      .addTo(map);
+  }, [pin, origin.lat, origin.lng]);
 
   return (
     <div className="map-stage">

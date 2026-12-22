@@ -14,6 +14,11 @@ import {
   type MapLayerCatalog,
   type ZoneFeatureCollection,
 } from "./geodata/load.ts";
+import {
+  inspectPin,
+  type PinFeatureCollection,
+  type PinInspection,
+} from "./geodata/pin.ts";
 import { t, type MessageKey } from "./i18n/index.ts";
 import { MapView } from "./MapView.tsx";
 import { markersForMap } from "./map/markers.ts";
@@ -117,6 +122,11 @@ export function App() {
   const [feeFilter, setFeeFilter] = useState<FeeFilter>("all");
   const [realPlaces, setRealPlaces] = useState<Place[]>([]);
   const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
+  const [kerbs, setKerbs] = useState<PinFeatureCollection | null>(null);
+  const [residentBays, setResidentBays] = useState<PinFeatureCollection | null>(null);
+  const [disabledBays, setDisabledBays] = useState<PinFeatureCollection | null>(null);
+  const [garageLayer, setGarageLayer] = useState<PinFeatureCollection | null>(null);
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [catalog, setCatalog] = useState<MapLayerCatalog | null>(null);
   const [mapDataMessage, setMapDataMessage] = useState("");
   const [garageTab, setGarageTab] = useState<"all" | "pr">("all");
@@ -140,12 +150,20 @@ export function App() {
       loadJson<MapLayerCatalog>("/data/map_layers.json"),
       loadJson<{ places: Place[] }>("/data/places.wfs.json"),
       loadJson<ZoneFeatureCollection>("/data/wfs/kurzparkzonen.geojson"),
+      loadJson<PinFeatureCollection>("/data/wfs/kurzparkstreifen.geojson"),
+      loadJson<PinFeatureCollection>("/data/wfs/anrainer.geojson"),
+      loadJson<PinFeatureCollection>("/data/wfs/behindertenparkplatz.geojson"),
+      loadJson<PinFeatureCollection>("/data/wfs/garagen.geojson"),
     ])
-      .then(([nextCatalog, placesJson, zoneJson]) => {
+      .then(([nextCatalog, placesJson, zoneJson, kerbJson, residentJson, disabledJson, garageJson]) => {
         if (cancelled) return;
         setCatalog(nextCatalog);
         setRealPlaces(placesJson.places);
         setZones(zoneJson);
+        setKerbs(kerbJson);
+        setResidentBays(residentJson);
+        setDisabledBays(disabledJson);
+        setGarageLayer(garageJson);
         setMapDataMessage("");
       })
       .catch(() => {
@@ -345,6 +363,36 @@ export function App() {
     }
     return windows.windows.map((window) => formatFreeWindow(window, language));
   }
+
+  const pinDetails = useMemo<PinInspection | null>(() => {
+    if (!pin || !catalog) return null;
+    return inspectPin({
+      point: pin,
+      layers: {
+        zones: zones as PinFeatureCollection | null,
+        kerbs,
+        resident: residentBays,
+        disabled: disabledBays,
+        garages: garageLayer,
+      },
+      catalog,
+      arrival: new Date(arrival),
+      stayMinutes,
+      rules,
+      vehicle,
+    });
+  }, [
+    pin,
+    catalog,
+    zones,
+    kerbs,
+    residentBays,
+    disabledBays,
+    garageLayer,
+    arrival,
+    stayMinutes,
+    vehicle,
+  ]);
 
   const nearbyGarages = useMemo(() => {
     const pool = [...places, ...realPlaces].filter((place) =>
@@ -795,8 +843,51 @@ export function App() {
           <p>{text("unknownNeverFits")}</p>
           <p>{text("holidayNote")}</p>
           <p>{text("realDataNote")}</p>
+          <p>{text("pinHint")}</p>
           {mapDataMessage === "loading" ? <p>{text("loadingMapData")}</p> : null}
           {mapDataMessage === "error" ? <p>{text("mapDataError")}</p> : null}
+          {pinDetails ? (
+            <article className="pin-card">
+              <h2>{text("pinTitle")}</h2>
+              <p>{pinDetails.place.name}</p>
+              {pinDetails.place.tariff_type === "unknown" &&
+              pinDetails.place.resident_only !== true ? (
+                <p>{text("pinUnknownRule")}</p>
+              ) : null}
+              <div className="status-row">
+                <span className={`status-pill fit-${pinDetails.match.status}`}>
+                  <span aria-hidden="true">{fitIcon(pinDetails.match.status)}</span>
+                  {text("fitLabel")}: {fitText(pinDetails.match.status)}
+                </span>
+                <span className={`status-pill fee-${pinDetails.fee.status}`}>
+                  <span aria-hidden="true">{statusIcon(pinDetails.fee.status)}</span>
+                  {text("statusLabel")}: {statusText(pinDetails.fee.status)}
+                </span>
+                <span className="status-pill">
+                  {text("fee")}:{" "}
+                  {pinDetails.fee.status === "forbidden"
+                    ? text("feeForbidden")
+                    : pinDetails.fee.fee_eur == null
+                      ? text("feeUnknown")
+                      : pinDetails.fee.fee_eur === 0
+                        ? text("feeFree")
+                        : `EUR ${pinDetails.fee.fee_eur.toFixed(2)}`}
+                </span>
+                {pinDetails.windows.status === "unknown" ? (
+                  <span className="status-pill">{text("freeWindowsUnknown")}</span>
+                ) : (
+                  pinDetails.windows.windows.map((window) => {
+                    const label = formatFreeWindow(window, language);
+                    return (
+                      <span className="status-pill" key={label}>
+                        {label}
+                      </span>
+                    );
+                  })
+                )}
+              </div>
+            </article>
+          ) : null}
         </div>
 
         <section className="sheet">
@@ -1072,7 +1163,9 @@ export function App() {
                   forbidden: text("filterForbidden"),
                   unknown: text("unknown"),
                 }}
+                pin={pin}
                 onSelect={setSelectedId}
+                onPin={setPin}
                 onTilesFailed={() => setTilesFailed(true)}
                 onTilesLoaded={() => setTilesFailed(false)}
               />
